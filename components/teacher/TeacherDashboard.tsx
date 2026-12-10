@@ -121,6 +121,9 @@ export function TeacherDashboard() {
   const [myContentSubmissions, setMyContentSubmissions] = useState<TeacherContentSubmissionStatus[]>([]);
   const [myContentSubmissionsLoading, setMyContentSubmissionsLoading] = useState(false);
   const [previewContent, setPreviewContent] = useState<PublishedContentPackage | null>(null);
+  const [passageToSend, setPassageToSend] = useState<PublishedContentPackage | null>(null);
+  const [sendClassId, setSendClassId] = useState("");
+  const [sendingPassage, setSendingPassage] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportMessage, setReportMessage] = useState("");
   const [reportSending, setReportSending] = useState(false);
@@ -623,12 +626,14 @@ export function TeacherDashboard() {
       setError(e instanceof Error ? e.message : "Görev gönderilemedi.");
     }
   };
-  const sendPassageToClass = async (content: PublishedContentPackage) => {
+  const sendPassageToClass = async (content: PublishedContentPackage, targetClassId: string) => {
     try {
-      if (!current) throw new Error("Önce görev gönderilecek sınıfı seçin.");
+      const targetClass = classes.find((item) => item.id === targetClassId);
+      if (!targetClass) throw new Error("Metnin gönderileceği sınıfı seçin.");
+      setSendingPassage(true);
       await createTeacherAssignment({
         teacherId,
-        classId: current.id,
+        classId: targetClass.id,
         assignmentType: "passage",
         targetId: content.passage.id,
         passageId: content.passage.id,
@@ -636,10 +641,13 @@ export function TeacherDashboard() {
         assignedAt: new Date().toISOString(),
         status: "active",
       });
-      setContentNotice(`“${content.passage.title}” ${current.name} sınıfına gönderildi.`);
+      setContentNotice(`“${content.passage.title}” ${targetClass.name} sınıfına gönderildi.`);
+      setPassageToSend(null);
       await load();
     } catch (sendError) {
       setError(sendError instanceof Error ? sendError.message : "Metin gönderilemedi.");
+    } finally {
+      setSendingPassage(false);
     }
   };
   const submitContentReport = async () => {
@@ -870,9 +878,10 @@ export function TeacherDashboard() {
                   <Button
                     size="sm"
                     variant="amber"
-                    disabled={!current}
-                    title={!current ? "Önce bir sınıf seçin" : "Seçili sınıfa gönder"}
-                    onClick={() => void sendPassageToClass(content)}
+                    onClick={() => {
+                      setSendClassId(classId || classes[0]?.id || "");
+                      setPassageToSend(content);
+                    }}
                   >
                     <Send className="mr-1.5 h-4 w-4" /> Gönder
                   </Button>
@@ -887,8 +896,8 @@ export function TeacherDashboard() {
               : "Yayımlanmış metin bulunamadı."}
           </p>
         )}
-        {!current && contentPackages.length > 0 && (
-          <p className="text-xs text-charcoal-muted">Metin göndermek için önce yukarıdan bir sınıf seçin.</p>
+        {!classes.length && contentPackages.length > 0 && (
+          <p className="text-xs text-charcoal-muted">Metin göndermek için önce en az bir sınıf oluşturun.</p>
         )}
         <section className="space-y-3 border-t border-sage-200 pt-4">
           <h3 className="font-semibold text-charcoal">Gönderdiğim içerikler</h3>
@@ -1366,8 +1375,13 @@ export function TeacherDashboard() {
             <Button
               size="sm"
               variant="amber"
-              disabled={!current || !previewContent}
-              onClick={() => previewContent && void sendPassageToClass(previewContent)}
+              disabled={!previewContent || !classes.length}
+              onClick={() => {
+                if (!previewContent) return;
+                setSendClassId(classId || classes[0]?.id || "");
+                setPassageToSend(previewContent);
+                setPreviewContent(null);
+              }}
             >
               <Send className="mr-1.5 h-4 w-4" /> Öğrencilerime gönder
             </Button>
@@ -1409,6 +1423,52 @@ export function TeacherDashboard() {
             </section>
           </div>
         )}
+      </Modal>
+      <Modal
+        isOpen={Boolean(passageToSend)}
+        onClose={() => {
+          if (!sendingPassage) setPassageToSend(null);
+        }}
+        title="Metni sınıfa gönder"
+        description={passageToSend?.passage.title}
+        footer={
+          <>
+            <Button size="sm" variant="outline" onClick={() => setPassageToSend(null)} disabled={sendingPassage}>
+              Vazgeç
+            </Button>
+            <Button
+              size="sm"
+              variant="amber"
+              disabled={sendingPassage || !sendClassId || !passageToSend}
+              onClick={() => passageToSend && void sendPassageToClass(passageToSend, sendClassId)}
+            >
+              {sendingPassage ? "Gönderiliyor..." : "Seçili sınıfa gönder"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <label className="block text-sm font-semibold text-charcoal" htmlFor="passage-send-class">
+            Gönderilecek sınıf
+          </label>
+          <select
+            id="passage-send-class"
+            className="w-full rounded-xl border border-sage-200 bg-white p-2.5"
+            value={sendClassId}
+            onChange={(event) => setSendClassId(event.target.value)}
+            disabled={sendingPassage}
+          >
+            <option value="">Sınıf seçin</option>
+            {classes.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} ({item.classCode})
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-charcoal-muted">
+            Bu metin yalnızca seçtiğiniz sınıftaki öğrencilere görev olarak gönderilir.
+          </p>
+        </div>
       </Modal>
       <Modal
         isOpen={reportOpen}
