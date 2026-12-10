@@ -5,15 +5,56 @@ export const runtime = "nodejs";
 
 async function isAdminRequest(request: NextRequest): Promise<boolean> {
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!token || !adminAuth || !adminDb) return false;
+  if (!token) return false;
+
+  if (adminAuth && adminDb) {
+    try {
+      const decoded = await adminAuth.verifyIdToken(token);
+      if (decoded.admin === true || decoded.role === "admin") return true;
+      const profile = await adminDb.collection("users").doc(decoded.uid).get();
+      if (profile.data()?.role === "admin") return true;
+    } catch (error) {
+      console.warn("Admin SDK token doğrulaması başarısız, Firebase REST yedeği deneniyor:", error);
+    }
+  }
+
+  const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
+  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  if (!apiKey || !projectId) return false;
 
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    if (decoded.admin === true || decoded.role === "admin") return true;
-    const profile = await adminDb.collection("users").doc(decoded.uid).get();
-    return profile.data()?.role === "admin";
+    const identityResponse = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken: token }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(10000),
+      },
+    );
+    if (!identityResponse.ok) return false;
+
+    const identity = (await identityResponse.json()) as { users?: { localId?: string }[] };
+    const uid = identity.users?.[0]?.localId;
+    if (!uid) return false;
+
+    const profileResponse = await fetch(
+      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/users/${encodeURIComponent(uid)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(10000),
+      },
+    );
+    if (!profileResponse.ok) return false;
+
+    const profile = (await profileResponse.json()) as {
+      fields?: { role?: { stringValue?: string } };
+    };
+    return profile.fields?.role?.stringValue === "admin";
   } catch (error) {
-    console.error("Yönetim istatistikleri admin oturumu doğrulanamadı:", error);
+    console.error("Firebase REST admin oturumu doğrulanamadı:", error);
     return false;
   }
 }
