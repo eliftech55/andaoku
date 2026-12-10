@@ -46,6 +46,7 @@ export default function KullaniciYonetimiPage() {
   const [assignments, setAssignments] = useState<Record<string, UserAssignment[]>>({});
   const [memberships, setMemberships] = useState<Record<string, ManagedMembership[]>>({});
   const [removingMembershipId, setRemovingMembershipId] = useState<string | null>(null);
+  const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
   const [role, setRole] = useState<UserRole>("learner");
@@ -144,6 +145,46 @@ export default function KullaniciYonetimiPage() {
       setError(removeError instanceof Error ? removeError.message : "Üyelik kaldırılamadı.");
     } finally {
       setRemovingMembershipId(null);
+    }
+  };
+
+  const deleteUser = async (target: UserProfile) => {
+    if (!user || target.uid === user.uid) return;
+    const confirmed = window.confirm(
+      `${target.displayName} (${target.email}) kullanıcısını kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`
+    );
+    if (!confirmed) return;
+
+    setDeletingUserId(target.uid);
+    setError(null);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/admin/user-memberships", {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${await user.getIdToken()}`,
+        },
+        body: JSON.stringify({ userId: target.uid }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Kullanıcı silinemedi.");
+      setUsers((current) => current.filter((item) => item.uid !== target.uid));
+      setAssignments((current) => {
+        const next = { ...current };
+        delete next[target.uid];
+        return next;
+      });
+      setMemberships((current) => {
+        const next = { ...current };
+        delete next[target.uid];
+        return next;
+      });
+      setMessage(`${target.displayName} kullanıcısı silindi.`);
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : "Kullanıcı silinemedi.");
+    } finally {
+      setDeletingUserId(null);
     }
   };
 
@@ -269,7 +310,7 @@ export default function KullaniciYonetimiPage() {
                     <td className="p-3"><Badge variant={item.status === "active" ? "success" : item.status === "pending_verification" ? "amber" : "outline"}>{statusLabels[item.status]}</Badge></td>
                     <td className="p-3"><div className="space-y-1">{userMemberships.length ? userMemberships.map((membership) => <div key={membership.id} className="flex items-center justify-between gap-2 text-xs"><span>{membership.className}</span><Button size="sm" variant="ghost" title="Sınıf üyeliğini kaldır" aria-label={`${membership.className} üyeliğini kaldır`} disabled={removingMembershipId === membership.id} onClick={() => void removeMembership(item, membership)}><Trash2 className="h-3.5 w-3.5 text-rose-600" /></Button></div>) : <span className="text-xs text-charcoal-muted">Sınıf yok</span>}</div></td>
                     <td className="p-3 text-xs text-charcoal-muted">{task?.title || "Görev yok"}</td>
-                    <td className="p-3 text-right"><div className="flex justify-end gap-2">{item.status === "pending_verification" && <Button size="sm" variant="primary" onClick={() => void changeStatus(item, "active")}><CheckCircle2 className="mr-1 h-4 w-4" /> Onayla</Button>}{item.status === "active" && <Button size="sm" variant="outline" onClick={() => void changeStatus(item, "suspended")}><UserX className="mr-1 h-4 w-4" /> Askıya Al</Button>}{item.status === "suspended" && <Button size="sm" variant="primary" onClick={() => void changeStatus(item, "active")}>Etkinleştir</Button>}<Button size="sm" variant="outline" onClick={() => openEditor(item)}><Pencil className="mr-1 h-4 w-4" /> Düzenle</Button></div></td>
+                    <td className="p-3 text-right"><div className="flex justify-end gap-2">{item.status === "pending_verification" && <Button size="sm" variant="primary" onClick={() => void changeStatus(item, "active")}><CheckCircle2 className="mr-1 h-4 w-4" /> Onayla</Button>}{item.status === "active" && <Button size="sm" variant="outline" onClick={() => void changeStatus(item, "suspended")}><UserX className="mr-1 h-4 w-4" /> Askıya Al</Button>}{item.status === "suspended" && <Button size="sm" variant="primary" onClick={() => void changeStatus(item, "active")}>Etkinleştir</Button>}<Button size="sm" variant="outline" onClick={() => openEditor(item)}><Pencil className="mr-1 h-4 w-4" /> Düzenle</Button>{item.uid !== user?.uid && <Button size="sm" variant="outline" className="text-rose-700 hover:text-rose-800" disabled={deletingUserId === item.uid} onClick={() => void deleteUser(item)}><Trash2 className="mr-1 h-4 w-4" /> {deletingUserId === item.uid ? "Siliniyor..." : "Sil"}</Button>}</div></td>
                   </tr>;
                 })}
               </tbody>
