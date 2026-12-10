@@ -6,8 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { collection, getCountFromServer, query, where } from "firebase/firestore";
-import { db, isFirebaseConfigured } from "@/lib/firebase/client";
+import { isFirebaseConfigured } from "@/lib/firebase/client";
 import {
   Activity,
   Users,
@@ -97,30 +96,28 @@ export default function YonetimPaneliPage() {
 
     async function loadDashboardStats() {
       try {
-        const [usersCount, publishedPassagesCount, draftPassagesCount, modulesCount, activeModulesCount] = await Promise.all([
-          getCountFromServer(collection(db, "users")),
-          getCountFromServer(query(collection(db, "placementExams"), where("status", "==", "published"))),
-          getCountFromServer(query(collection(db, "placementExams"), where("status", "==", "draft"))),
-          getCountFromServer(collection(db, "learningModules")),
-          getCountFromServer(query(collection(db, "learningModules"), where("status", "==", "published"))),
-        ]);
+        if (!user) {
+          throw new Error("Yönetim istatistikleri için gerçek Firebase yönetici oturumu gerekir.");
+        }
+        const response = await fetch("/api/admin/dashboard-stats", {
+          headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+          cache: "no-store",
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Yönetim istatistikleri yüklenemedi.");
 
         if (!isCurrent) return;
 
-        setStats({
-          totalUsers: usersCount.data().count,
-          publishedPassages: publishedPassagesCount.data().count,
-          draftPassages: draftPassagesCount.data().count,
-          activeModules: activeModulesCount.data().count,
-          totalModules: modulesCount.data().count,
-        });
+        setStats(result.stats);
         setFirestoreError(null);
       } catch (error) {
         console.error("Yönetici paneli Firestore verileri yüklenemedi:", error);
         if (isCurrent) {
           setStats(null);
           setFirestoreError(
-            "Firestore verileri yüklenemedi. Bağlantıyı ve yönetici erişim kurallarını kontrol edin."
+            error instanceof Error
+              ? error.message
+              : "Yönetim istatistikleri yüklenemedi."
           );
         }
       } finally {
@@ -133,7 +130,7 @@ export default function YonetimPaneliPage() {
     return () => {
       isCurrent = false;
     };
-  }, [authLoading, profile]);
+  }, [authLoading, profile, user]);
 
   useEffect(() => {
     if (authLoading || profile?.role !== "admin" || !user) return;
