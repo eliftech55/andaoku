@@ -45,6 +45,28 @@ import {
 } from "../services/exerciseCatalog";
 import { calculateModuleScore } from "../services/moduleScoring";
 
+const FIRESTORE_IN_QUERY_LIMIT = 30;
+
+function chunkValues<T>(values: T[], size = FIRESTORE_IN_QUERY_LIMIT): T[][] {
+  const chunks: T[][] = [];
+  for (let index = 0; index < values.length; index += size) {
+    chunks.push(values.slice(index, index + size));
+  }
+  return chunks;
+}
+
+async function getUserScopedDocuments(collectionName: string, userIds: string[]) {
+  const uniqueUserIds = Array.from(new Set(userIds)).filter(Boolean);
+  if (uniqueUserIds.length === 0) return [];
+
+  const snapshots = await Promise.all(
+    chunkValues(uniqueUserIds).map((ids) =>
+      getDocs(query(collection(db, collectionName), where("userId", "in", ids)))
+    )
+  );
+  return snapshots.flatMap((snapshot) => snapshot.docs);
+}
+
 // ==========================================
 // 1. OKUMA METİNLERİ (readingPassages)
 // ==========================================
@@ -813,12 +835,19 @@ export async function deleteTeacherAssignment(assignmentId: string): Promise<voi
 export async function getAssignmentsForStudent(userId: string): Promise<TeacherAssignment[]> {
   const memberships = await getUserClassMemberships(userId);
   if (memberships.length === 0) return [];
-  const classIds = new Set(memberships.map((membership) => membership.classId));
+  const classIds = Array.from(new Set(memberships.map((membership) => membership.classId)));
   try {
-    const snapshot = await getDocs(collection(db, "teacherAssignments"));
-    return snapshot.docs
+    const snapshots = await Promise.all(
+      chunkValues(classIds).map((ids) =>
+        getDocs(query(
+          collection(db, "teacherAssignments"),
+          where("classId", "in", ids),
+          where("status", "==", "active"),
+        ))
+      )
+    );
+    return snapshots.flatMap((snapshot) => snapshot.docs)
       .map((item) => ({ id: item.id, ...item.data() }) as TeacherAssignment)
-      .filter((assignment) => assignment.status === "active" && classIds.has(assignment.classId))
       .sort((left, right) => right.assignedAt.localeCompare(left.assignedAt));
   } catch (error) {
     console.error("Öğrenci atamaları getirilemedi:", error);
@@ -874,18 +903,18 @@ export async function getAllUserActivitySummaries(
 ): Promise<Record<string, UserActivitySummary>> {
   try {
       const [
-        sessionsSnapshot,
-        resultsSnapshot,
-        progressSnapshot,
-        attemptsSnapshot,
+        sessionDocuments,
+        resultDocuments,
+        progressDocuments,
+        attemptDocuments,
         modulesSnapshot,
         activitiesSnapshot,
       ] =
         await Promise.all([
-          getDocs(collection(db, "readingSessions")),
-          getDocs(collection(db, "assessmentResults")),
-          getDocs(collection(db, "userProgress")),
-          getDocs(collection(db, "exerciseAttempts")),
+          getUserScopedDocuments("readingSessions", userIds),
+          getUserScopedDocuments("assessmentResults", userIds),
+          getUserScopedDocuments("userProgress", userIds),
+          getUserScopedDocuments("exerciseAttempts", userIds),
           getDocs(query(collection(db, "learningModules"), where("status", "==", "published"))),
           getDocs(query(collection(db, "activities"), where("status", "==", "published"))),
         ]);
@@ -902,7 +931,7 @@ export async function getAllUserActivitySummaries(
         };
       }
 
-      const sessions = sessionsSnapshot.docs
+      const sessions = sessionDocuments
         .map((item) => item.data())
         .filter((item) => typeof item.userId === "string" && summaries[item.userId])
         .sort((left, right) =>
@@ -910,7 +939,7 @@ export async function getAllUserActivitySummaries(
             String(left.completedAt || left.createdAt || "")
           )
         );
-      const results = resultsSnapshot.docs
+      const results = resultDocuments
         .map((item) => item.data())
         .filter((item) => typeof item.userId === "string" && summaries[item.userId])
         .sort((left, right) =>
@@ -943,7 +972,7 @@ export async function getAllUserActivitySummaries(
         summary.totalActivities = totalActivities;
       }
       const attemptsByUser = new Map<string, Set<string>>();
-      for (const item of attemptsSnapshot.docs) {
+      for (const item of attemptDocuments) {
         const attempt = item.data();
         if (
           typeof attempt.userId !== "string" ||
@@ -958,7 +987,7 @@ export async function getAllUserActivitySummaries(
         attemptsByUser.set(attempt.userId, userAttempts);
       }
       const progressByUser = new Map<string, Array<Record<string, unknown>>>();
-      for (const item of progressSnapshot.docs) {
+      for (const item of progressDocuments) {
         const progress = item.data();
         if (
           typeof progress.userId !== "string" ||

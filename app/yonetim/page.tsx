@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getCountFromServer, query, where } from "firebase/firestore";
 import { db, isFirebaseConfigured } from "@/lib/firebase/client";
 import {
   Activity,
@@ -97,25 +97,22 @@ export default function YonetimPaneliPage() {
 
     async function loadDashboardStats() {
       try {
-        const [usersSnapshot, contentPackagesSnapshot, modulesSnapshot] = await Promise.all([
-          getDocs(collection(db, "users")),
-          getDocs(collection(db, "placementExams")),
-          getDocs(collection(db, "learningModules")),
+        const [usersCount, publishedPassagesCount, draftPassagesCount, modulesCount, activeModulesCount] = await Promise.all([
+          getCountFromServer(collection(db, "users")),
+          getCountFromServer(query(collection(db, "placementExams"), where("status", "==", "published"))),
+          getCountFromServer(query(collection(db, "placementExams"), where("status", "==", "draft"))),
+          getCountFromServer(collection(db, "learningModules")),
+          getCountFromServer(query(collection(db, "learningModules"), where("status", "==", "published"))),
         ]);
 
         if (!isCurrent) return;
 
-        const contentPackages = contentPackagesSnapshot.docs.map((document) => document.data());
-        const modules = modulesSnapshot.docs.map((document) => document.data());
-        const publishedPassages = contentPackages.filter((item) => item.status === "published").length;
-        const draftPassages = contentPackages.filter((item) => item.status === "draft").length;
-
         setStats({
-          totalUsers: usersSnapshot.size,
-          publishedPassages,
-          draftPassages,
-          activeModules: modules.filter((module) => module.status === "published").length,
-          totalModules: modulesSnapshot.size,
+          totalUsers: usersCount.data().count,
+          publishedPassages: publishedPassagesCount.data().count,
+          draftPassages: draftPassagesCount.data().count,
+          activeModules: activeModulesCount.data().count,
+          totalModules: modulesCount.data().count,
         });
         setFirestoreError(null);
       } catch (error) {
