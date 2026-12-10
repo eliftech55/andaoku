@@ -326,6 +326,7 @@ export interface TeacherAssignment {
   targetId: string;
   title: string;
   activityId?: string;
+  activityIds?: string[];
   passageId?: string;
   activityTitle?: string;
   assignedAt: string;

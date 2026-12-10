@@ -28,7 +28,7 @@ import { generateLearningRecommendation } from "@/lib/services/recommendationEng
 import { fetchAllModules, fetchActivities } from "@/lib/services/contentService";
 import { ProgressCharts } from "@/components/charts/ProgressCharts";
 import { formatDuration } from "@/lib/utils";
-import { isModuleUnlocked } from "@/lib/services/moduleScoring";
+import { getAssignedModules, isModuleUnlocked } from "@/lib/services/moduleScoring";
 
 export default function UserDashboardPage() {
   const { user, profile } = useAuth();
@@ -56,10 +56,27 @@ export default function UserDashboardPage() {
           getAssignmentsForStudent(uid),
         ]);
 
+        const assignedModuleIds = new Set(
+          teacherAssignments
+            .filter((assignment) => assignment.assignmentType === "module")
+            .map((assignment) => assignment.targetId),
+        );
+        const assignedModules = modules
+          .filter((module) => assignedModuleIds.has(module.id))
+          .sort((left, right) => left.order - right.order);
+        const assignedActivityIds = new Set(
+          teacherAssignments
+            .filter((assignment) => assignment.assignmentType === "exercise")
+            .flatMap((assignment) => [assignment.targetId, ...(assignment.activityIds || [])]),
+        );
+        const assignedActivities = activities.filter(
+          (activity) => assignedModuleIds.has(activity.moduleId) || assignedActivityIds.has(activity.id),
+        );
+
         setAssessmentResults(results);
         setProgressList(progress);
-        setTotalModules(modules.length);
-        setModules(modules.sort((left, right) => left.order - right.order));
+        setTotalModules(assignedModules.length);
+        setModules(assignedModules);
         setReadingSessions(sessions);
         setAssignments(teacherAssignments);
 
@@ -67,8 +84,8 @@ export default function UserDashboardPage() {
         const rec = generateLearningRecommendation({
           assessmentResults: results,
           userProgressList: progress,
-          modules,
-          activities,
+          modules: assignedModules,
+          activities: assignedActivities,
         });
         setRecommendation(rec);
       } catch (e) {
@@ -109,7 +126,13 @@ export default function UserDashboardPage() {
     : null;
   const latestComprehensionScore = latestReadingSession?.comprehensionScore
     ?? latestResult?.comprehensionScore;
-  const completedModulesCount = modules.filter((module) => {
+  const assignedModuleIds = new Set(
+    assignments
+      .filter((assignment) => assignment.assignmentType === "module")
+      .map((assignment) => assignment.targetId),
+  );
+  const assignedModules = getAssignedModules(modules, assignedModuleIds);
+  const completedModulesCount = assignedModules.filter((module) => {
     const progress = progressList.find((item) => item.moduleId === module.id);
     return (progress?.overallScore ?? 0) >= (module.requiredCompletionScore ?? 70);
   }).length;
@@ -120,8 +143,6 @@ export default function UserDashboardPage() {
     user?.email?.split("@")[0] ||
     "Okur";
   const firstName = displayName.split(/\s+/)[0];
-  const assignedModuleIds = new Set(assignments.filter((assignment) => assignment.assignmentType === "module").map((assignment) => assignment.targetId));
-
   return (
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 max-w-7xl">
       {/* Karşılama ve Günlük Hedef Başlığı */}
@@ -248,9 +269,11 @@ export default function UserDashboardPage() {
             <Link href="/panel/egzersizler" className="text-xs font-semibold text-brand-800 hover:underline flex items-center gap-1">
               Egzersizlerim <ArrowRight className="h-3.5 w-3.5" />
             </Link>
-            <Link href="/panel/ogrenme-yolu" className="text-xs font-semibold text-brand-800 hover:underline flex items-center gap-1">
-              Tüm Modül Haritasını Aç <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            {assignedModules.length > 0 && (
+              <Link href="/panel/ogrenme-yolu" className="text-xs font-semibold text-brand-800 hover:underline flex items-center gap-1">
+                Modül Haritasını Aç <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
           </div>
         </div>
         <div className="p-6 rounded-3xl bg-white border border-sage-200 shadow-sm space-y-4">
@@ -260,7 +283,7 @@ export default function UserDashboardPage() {
           </div>
           <Progress value={totalModules ? (completedModulesCount / totalModules) * 100 : 0} />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 pt-2">
-            {modules.map((module) => {
+            {assignedModules.map((module) => {
               const progress = progressList.find((item) => item.moduleId === module.id);
               const requiredScore = module.requiredCompletionScore ?? 70;
               const isCompleted = (progress?.overallScore ?? 0) >= requiredScore;
@@ -288,6 +311,9 @@ export default function UserDashboardPage() {
                 <div key={module.id} aria-disabled="true" className="rounded-2xl border border-sage-200 bg-ivory-warm p-4 opacity-70">{content}</div>
               );
             })}
+            {assignedModules.length === 0 && (
+              <p className="text-sm text-charcoal-muted">Öğretmeniniz henüz modül atamadı.</p>
+            )}
           </div>
         </div>
       </div>

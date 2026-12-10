@@ -16,6 +16,7 @@ import {
   Database,
   CheckCircle,
   AlertTriangle,
+  MessageSquareText,
 } from "lucide-react";
 
 type DashboardStats = {
@@ -26,11 +27,51 @@ type DashboardStats = {
   totalModules: number;
 };
 
+type TeacherReport = {
+  id: string;
+  teacherName: string;
+  teacherEmail: string;
+  passageId: string;
+  passageTitle: string;
+  message: string;
+  status: "open" | "resolved";
+  createdAt: string;
+};
+
+type TeacherContentSubmission = {
+  id: string;
+  title: string;
+  description: string;
+  passageContent: string;
+  topic: string;
+  genre: string;
+  difficulty: "beginner" | "intermediate" | "advanced";
+  educationLevel: string;
+  questions: {
+    questionText: string;
+    questionType: string;
+    options: { id: string; text: string }[];
+    correctOptionId: string;
+    explanation: string;
+  }[];
+  teacherName: string;
+  teacherEmail: string;
+  createdAt: string;
+};
+
 export default function YonetimPaneliPage() {
-  const { profile, loading: authLoading } = useAuth();
+  const { profile, user, loading: authLoading } = useAuth();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [firestoreError, setFirestoreError] = useState<string | null>(null);
+  const [teacherReports, setTeacherReports] = useState<TeacherReport[]>([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportsError, setReportsError] = useState<string | null>(null);
+  const [resolvingReportId, setResolvingReportId] = useState<string | null>(null);
+  const [contentSubmissions, setContentSubmissions] = useState<TeacherContentSubmission[]>([]);
+  const [contentSubmissionsLoading, setContentSubmissionsLoading] = useState(false);
+  const [contentSubmissionsError, setContentSubmissionsError] = useState<string | null>(null);
+  const [moderatingSubmissionId, setModeratingSubmissionId] = useState<string | null>(null);
 
   useEffect(() => {
     if (authLoading) return;
@@ -96,6 +137,116 @@ export default function YonetimPaneliPage() {
       isCurrent = false;
     };
   }, [authLoading, profile]);
+
+  useEffect(() => {
+    if (authLoading || profile?.role !== "admin" || !user) return;
+    let active = true;
+    setReportsLoading(true);
+    setReportsError(null);
+
+    void (async () => {
+      try {
+        const response = await fetch("/api/teacher/reports", {
+          headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+          cache: "no-store",
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Bildirimler yüklenemedi.");
+        if (active) setTeacherReports(result.reports || []);
+      } catch (error) {
+        if (active) setReportsError(error instanceof Error ? error.message : "Bildirimler yüklenemedi.");
+      } finally {
+        if (active) setReportsLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [authLoading, profile, user]);
+
+  useEffect(() => {
+    if (authLoading || profile?.role !== "admin" || !user) return;
+    let active = true;
+    setContentSubmissionsLoading(true);
+    setContentSubmissionsError(null);
+
+    void (async () => {
+      try {
+        const response = await fetch("/api/teacher/content-submissions", {
+          headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+          cache: "no-store",
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "İçerik başvuruları yüklenemedi.");
+        if (active) setContentSubmissions(result.submissions || []);
+      } catch (error) {
+        if (active) setContentSubmissionsError(error instanceof Error ? error.message : "İçerik başvuruları yüklenemedi.");
+      } finally {
+        if (active) setContentSubmissionsLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [authLoading, profile, user]);
+
+  const resolveTeacherReport = async (reportId: string) => {
+    if (!user) return;
+    setResolvingReportId(reportId);
+    setReportsError(null);
+    try {
+      const response = await fetch("/api/teacher/reports", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${await user.getIdToken()}`,
+        },
+        body: JSON.stringify({ reportId }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Bildirim güncellenemedi.");
+      setTeacherReports((reports) => reports.map((report) =>
+        report.id === reportId ? { ...report, status: "resolved" } : report
+      ));
+    } catch (error) {
+      setReportsError(error instanceof Error ? error.message : "Bildirim güncellenemedi.");
+    } finally {
+      setResolvingReportId(null);
+    }
+  };
+
+  const reviewTeacherSubmission = async (
+    submissionId: string,
+    action: "approve" | "reject",
+  ) => {
+    if (!user) return;
+    const reviewerNote = action === "reject"
+      ? window.prompt("Öğretmene iletilecek düzeltme notu:")?.trim() || ""
+      : "";
+    if (action === "reject" && !reviewerNote) return;
+
+    setModeratingSubmissionId(submissionId);
+    setContentSubmissionsError(null);
+    try {
+      const response = await fetch("/api/teacher/content-submissions", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${await user.getIdToken()}`,
+        },
+        body: JSON.stringify({ submissionId, action, reviewerNote }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "İçerik başvurusu incelenemedi.");
+      setContentSubmissions((submissions) => submissions.filter((submission) => submission.id !== submissionId));
+    } catch (error) {
+      setContentSubmissionsError(error instanceof Error ? error.message : "İçerik başvurusu incelenemedi.");
+    } finally {
+      setModeratingSubmissionId(null);
+    }
+  };
 
   const hasAdminAccess = !authLoading && profile?.role === "admin";
   const displayedStats = stats;
@@ -248,6 +399,147 @@ export default function YonetimPaneliPage() {
           </p>
         </CardContent>
       </Card>
+
+      {hasAdminAccess && (
+        <section className="space-y-4">
+          <header className="flex items-center justify-between gap-3 border-b border-sage-200 pb-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-xl font-bold font-serif text-charcoal">
+                <MessageSquareText className="h-5 w-5 text-brand-700" /> Öğretmen bildirimleri
+              </h2>
+              <p className="mt-1 text-sm text-charcoal-muted">
+                Metin ve testlerle ilgili hata raporları.
+              </p>
+            </div>
+            <Badge variant="amber">
+              {teacherReports.filter((report) => report.status === "open").length} açık
+            </Badge>
+          </header>
+
+          {reportsError && (
+            <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+              {reportsError}
+            </p>
+          )}
+          {reportsLoading ? (
+            <p className="py-6 text-center text-sm text-charcoal-muted">Bildirimler yükleniyor...</p>
+          ) : teacherReports.length === 0 ? (
+            <p className="py-6 text-center text-sm text-charcoal-muted">Henüz öğretmen bildirimi yok.</p>
+          ) : (
+            <div className="divide-y divide-sage-200 border-y border-sage-200">
+              {teacherReports.map((report) => (
+                <article key={report.id} className="flex flex-col justify-between gap-4 py-4 sm:flex-row sm:items-start">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-semibold text-charcoal">{report.passageTitle}</h3>
+                      <Badge variant={report.status === "open" ? "amber" : "success"}>
+                        {report.status === "open" ? "Açık" : "Çözüldü"}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-charcoal-muted">
+                      {report.teacherName}{report.teacherEmail ? ` · ${report.teacherEmail}` : ""} · {new Date(report.createdAt).toLocaleString("tr-TR")}
+                    </p>
+                    <p className="whitespace-pre-wrap pt-2 text-sm text-charcoal">{report.message}</p>
+                  </div>
+                  {report.status === "open" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={resolvingReportId === report.id}
+                      onClick={() => void resolveTeacherReport(report.id)}
+                    >
+                      <CheckCircle className="mr-1.5 h-4 w-4" />
+                      {resolvingReportId === report.id ? "Kaydediliyor..." : "Çözüldü işaretle"}
+                    </Button>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {hasAdminAccess && (
+        <section className="space-y-4">
+          <header className="flex items-center justify-between gap-3 border-b border-sage-200 pb-3">
+            <div>
+              <h2 className="text-xl font-bold font-serif text-charcoal">Öğretmen içerik başvuruları</h2>
+              <p className="mt-1 text-sm text-charcoal-muted">
+                Onaylanan metinler ve testleri yayımlanır; ret durumunda öğretmene not iletilir.
+              </p>
+            </div>
+            <Badge variant="amber">{contentSubmissions.length} bekleyen</Badge>
+          </header>
+
+          {contentSubmissionsError && (
+            <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+              {contentSubmissionsError}
+            </p>
+          )}
+          {contentSubmissionsLoading ? (
+            <p className="py-6 text-center text-sm text-charcoal-muted">Başvurular yükleniyor...</p>
+          ) : contentSubmissions.length === 0 ? (
+            <p className="py-6 text-center text-sm text-charcoal-muted">İnceleme bekleyen öğretmen içeriği yok.</p>
+          ) : (
+            <div className="divide-y divide-sage-200 border-y border-sage-200">
+              {contentSubmissions.map((submission) => (
+                <article key={submission.id} className="space-y-3 py-4">
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                    <div className="min-w-0">
+                      <h3 className="font-semibold text-charcoal">{submission.title}</h3>
+                      <p className="mt-1 text-xs text-charcoal-muted">
+                        {submission.teacherName}{submission.teacherEmail ? ` · ${submission.teacherEmail}` : ""} · {submission.topic} · {submission.difficulty} · {new Date(submission.createdAt).toLocaleString("tr-TR")}
+                      </p>
+                      <p className="mt-2 text-sm text-charcoal">{submission.description}</p>
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={moderatingSubmissionId === submission.id}
+                        onClick={() => void reviewTeacherSubmission(submission.id, "reject")}
+                      >
+                        Reddet
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="amber"
+                        disabled={moderatingSubmissionId === submission.id}
+                        onClick={() => void reviewTeacherSubmission(submission.id, "approve")}
+                      >
+                        {moderatingSubmissionId === submission.id ? "İşleniyor..." : "Onayla ve yayımla"}
+                      </Button>
+                    </div>
+                  </div>
+                  <details className="rounded-lg border border-sage-200 px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-medium text-brand-800">
+                      Metin ve {submission.questions.length} soruyu incele
+                    </summary>
+                    <div className="mt-3 space-y-4 border-t border-sage-100 pt-3">
+                      <p className="whitespace-pre-wrap text-sm leading-6 text-charcoal">{submission.passageContent}</p>
+                      <ol className="space-y-4">
+                        {submission.questions.map((question, index) => (
+                          <li key={`${submission.id}-${index}`} className="border-t border-sage-100 pt-3">
+                            <p className="text-sm font-semibold text-charcoal">{index + 1}. {question.questionText}</p>
+                            <ul className="mt-2 grid gap-1 text-sm text-charcoal-muted sm:grid-cols-2">
+                              {question.options.map((option) => (
+                                <li key={option.id} className={`rounded px-2 py-1.5 ${option.id === question.correctOptionId ? "bg-emerald-50 font-medium text-emerald-900" : "bg-sage-50"}`}>
+                                  {option.id}. {option.text}
+                                </li>
+                              ))}
+                            </ul>
+                            <p className="mt-1 text-xs text-charcoal-muted">Açıklama: {question.explanation}</p>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  </details>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

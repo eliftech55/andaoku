@@ -46,6 +46,21 @@ export function isExerciseLevelUnlocked(level: number, previousLevelBestScore = 
   return level <= 1 || previousLevelBestScore >= 70;
 }
 
+export function getAssignedModules<T extends Pick<LearningModule, "id">>(
+  modules: T[],
+  assignedModuleIds: ReadonlySet<string>,
+): T[] {
+  return modules.filter((module) => assignedModuleIds.has(module.id));
+}
+
+export function isExerciseAvailable(
+  moduleUnlocked: boolean,
+  levelUnlocked: boolean,
+  teacherAssigned = false
+): boolean {
+  return teacherAssigned || (moduleUnlocked && levelUnlocked);
+}
+
 export function isModuleUnlocked(
   module: LearningModule,
   modules: LearningModule[],

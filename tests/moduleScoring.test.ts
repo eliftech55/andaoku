@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateModuleScore, isExerciseLevelUnlocked, isModuleUnlocked } from "../lib/services/moduleScoring";
+import { calculateModuleScore, getAssignedModules, isExerciseAvailable, isExerciseLevelUnlocked, isModuleUnlocked } from "../lib/services/moduleScoring";
 import { ExerciseKind, LearningModule, UserProgress } from "../lib/types";
 
 const exerciseTypes: ExerciseKind[] = ["peripheral_vision", "target_scan"];
@@ -84,6 +84,18 @@ describe("exercise level unlocking", () => {
   });
 });
 
+describe("teacher-assigned exercises", () => {
+  it("allows an assigned exercise despite module and level locks", () => {
+    expect(isExerciseAvailable(false, false, true)).toBe(true);
+  });
+
+  it("keeps both locks for exercises that were not assigned", () => {
+    expect(isExerciseAvailable(false, true)).toBe(false);
+    expect(isExerciseAvailable(true, false)).toBe(false);
+    expect(isExerciseAvailable(true, true)).toBe(true);
+  });
+});
+
 describe("module unlocking", () => {
   const prerequisite: LearningModule = {
     id: "module-1",
@@ -154,5 +166,20 @@ describe("module unlocking", () => {
     }];
 
     expect(isModuleUnlocked(lockedModule, [prerequisite, lockedModule], progress)).toBe(true);
+  });
+});
+
+describe("assigned module visibility", () => {
+  it("returns only modules explicitly assigned by a teacher", () => {
+    const assigned = getAssignedModules(
+      [{ id: "module-1" }, { id: "module-2" }],
+      new Set(["module-2"]),
+    );
+
+    expect(assigned).toEqual([{ id: "module-2" }]);
+  });
+
+  it("returns no modules when there are no module assignments", () => {
+    expect(getAssignedModules([{ id: "module-1" }], new Set())).toEqual([]);
   });
 });

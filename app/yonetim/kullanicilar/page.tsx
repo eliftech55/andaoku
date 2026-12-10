@@ -6,18 +6,17 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
   createUserAssignment,
   getAllUserProfiles,
-  getAllUserActivitySummaries,
   getUserAssignments,
   updateUserAssignment,
   updateUserRole,
   updateUserStatus,
 } from "@/lib/firebase/firestore";
-import { UserActivitySummary, UserAssignment, UserProfile, UserRole } from "@/lib/types";
+import { UserAssignment, UserProfile, UserRole } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
-import { CheckCircle2, ClipboardList, Pencil, Search, UserCheck, UserX } from "lucide-react";
+import { CheckCircle2, ClipboardList, Pencil, Search, Trash2, UserCheck, UserX } from "lucide-react";
 
 const statusLabels: Record<UserProfile["status"], string> = {
   active: "Onaylı",
@@ -33,11 +32,20 @@ const roleOptions: { value: UserRole; label: string }[] = [
   { value: "researcher", label: "Araştırmacı" },
 ];
 
+type ManagedMembership = {
+  id: string;
+  userId: string;
+  classId: string;
+  className: string;
+  status: "active";
+};
+
 export default function KullaniciYonetimiPage() {
   const { profile, user, loading: authLoading } = useAuth();
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [assignments, setAssignments] = useState<Record<string, UserAssignment[]>>({});
-  const [activitySummaries, setActivitySummaries] = useState<Record<string, UserActivitySummary>>({});
+  const [memberships, setMemberships] = useState<Record<string, ManagedMembership[]>>({});
+  const [removingMembershipId, setRemovingMembershipId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
   const [role, setRole] = useState<UserRole>("learner");
@@ -66,24 +74,34 @@ export default function KullaniciYonetimiPage() {
     let active = true;
     async function loadUsers() {
       try {
+        if (!user) throw new Error("Yönetici oturumu doğrulanamadı.");
         const list = await getAllUserProfiles();
-        const [assignmentEntries, summaries] = await Promise.all([
+        const [assignmentEntries, membershipResponse] = await Promise.all([
           Promise.all(
-          list.map(async (item) => {
-            try {
-              return [item.uid, await getUserAssignments(item.uid)] as const;
-            } catch (assignmentError) {
-              console.error(`Kullanıcı görevi yüklenemedi (${item.uid}):`, assignmentError);
-              return [item.uid, []] as const;
-            }
-          })
+            list.map(async (item) => {
+              try {
+                return [item.uid, await getUserAssignments(item.uid)] as const;
+              } catch (assignmentError) {
+                console.error(`Kullanıcı görevi yüklenemedi (${item.uid}):`, assignmentError);
+                return [item.uid, []] as const;
+              }
+            }),
           ),
-          getAllUserActivitySummaries(list.map((item) => item.uid)),
+          fetch("/api/admin/user-memberships", {
+            headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+            cache: "no-store",
+          }),
         ]);
+        const membershipResult = await membershipResponse.json();
+        if (!membershipResponse.ok) throw new Error(membershipResult.error || "Sınıf üyelikleri yüklenemedi.");
+        const membershipsByUser = (membershipResult.memberships as ManagedMembership[]).reduce<Record<string, ManagedMembership[]>>((grouped, membership) => {
+          grouped[membership.userId] = [...(grouped[membership.userId] || []), membership];
+          return grouped;
+        }, {});
         if (active) {
           setUsers(list.sort((left, right) => left.displayName.localeCompare(right.displayName, "tr")));
           setAssignments(Object.fromEntries(assignmentEntries));
-          setActivitySummaries(summaries);
+          setMemberships(membershipsByUser);
         }
       } catch (loadError) {
         console.error("Kullanıcılar yüklenemedi:", loadError);
@@ -100,7 +118,34 @@ export default function KullaniciYonetimiPage() {
     return () => {
       active = false;
     };
-  }, [hasAccess]);
+  }, [hasAccess, user]);
+
+  const removeMembership = async (target: UserProfile, membership: ManagedMembership) => {
+    if (!user || !window.confirm(`${target.displayName} kullanıcısının ${membership.className} üyeliği kaldırılsın mı?`)) return;
+    setRemovingMembershipId(membership.id);
+    setError(null);
+    try {
+      const response = await fetch("/api/admin/user-memberships", {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${await user.getIdToken()}`,
+        },
+        body: JSON.stringify({ membershipId: membership.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Üyelik kaldırılamadı.");
+      setMemberships((current) => ({
+        ...current,
+        [target.uid]: (current[target.uid] || []).filter((item) => item.id !== membership.id),
+      }));
+      setMessage(`${target.displayName} kullanıcısının ${membership.className} üyeliği kaldırıldı.`);
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : "Üyelik kaldırılamadı.");
+    } finally {
+      setRemovingMembershipId(null);
+    }
+  };
 
   const openEditor = (target: UserProfile) => {
     const assignment = assignments[target.uid]?.find((item) => item.status === "active") || null;
@@ -212,20 +257,17 @@ export default function KullaniciYonetimiPage() {
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Ad, e-posta veya rol ara..." className="w-full rounded-xl border border-sage-200 py-2.5 pl-10 pr-3 text-sm" />
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1180px] text-left text-sm">
-              <thead className="border-b border-sage-200 bg-ivory-warm text-xs text-charcoal-muted"><tr><th className="p-3">Kullanıcı</th><th className="p-3">Rol</th><th className="p-3">Durum</th><th className="p-3">Son okuma hızı</th><th className="p-3">Son anlama</th><th className="p-3">Modül durumu</th><th className="p-3">Etkinlik</th><th className="p-3">Görev</th><th className="p-3 text-right">İşlem</th></tr></thead>
+            <table className="w-full min-w-[900px] text-left text-sm">
+              <thead className="border-b border-sage-200 bg-ivory-warm text-xs text-charcoal-muted"><tr><th className="p-3">Kullanıcı</th><th className="p-3">Rol</th><th className="p-3">Durum</th><th className="p-3">Sınıf üyelikleri</th><th className="p-3">Görev</th><th className="p-3 text-right">İşlem</th></tr></thead>
               <tbody className="divide-y divide-sage-100">
-                {loading ? <tr><td colSpan={9} className="p-8 text-center text-charcoal-muted">Kullanıcılar yükleniyor...</td></tr> : filteredUsers.map((item) => {
+                {loading ? <tr><td colSpan={6} className="p-8 text-center text-charcoal-muted">Kullanıcılar yükleniyor...</td></tr> : filteredUsers.map((item) => {
                   const task = assignments[item.uid]?.find((assignment) => assignment.status === "active");
-                  const summary = activitySummaries[item.uid];
+                  const userMemberships = memberships[item.uid] || [];
                   return <tr key={item.uid}>
                     <td className="p-3"><span className="block font-semibold text-charcoal">{item.displayName}</span><span className="text-xs text-charcoal-muted">{item.email}</span></td>
                     <td className="p-3"><Badge variant="secondary">{roleOptions.find((option) => option.value === item.role)?.label || item.role}</Badge></td>
                     <td className="p-3"><Badge variant={item.status === "active" ? "success" : item.status === "pending_verification" ? "amber" : "outline"}>{statusLabels[item.status]}</Badge></td>
-                    <td className="p-3 text-xs">{summary?.lastReadingSpeed !== undefined ? `${Math.round(summary.lastReadingSpeed)} kelime/dk` : "Henüz yok"}</td>
-                    <td className="p-3 text-xs">{summary?.lastComprehensionScore !== undefined ? `%${Math.round(summary.lastComprehensionScore)}` : "Henüz yok"}</td>
-                    <td className="p-3 text-xs">{summary?.moduleStatus === "completed" ? "Tamamlandı" : summary?.moduleStatus === "in_progress" ? "Devam ediyor" : "Başlamadı"} ({summary?.completedModules || 0}/{summary?.totalModules || 0})</td>
-                    <td className="p-3 text-xs">{summary?.completedActivities || 0}/{summary?.totalActivities || 0}</td>
+                    <td className="p-3"><div className="space-y-1">{userMemberships.length ? userMemberships.map((membership) => <div key={membership.id} className="flex items-center justify-between gap-2 text-xs"><span>{membership.className}</span><Button size="sm" variant="ghost" title="Sınıf üyeliğini kaldır" aria-label={`${membership.className} üyeliğini kaldır`} disabled={removingMembershipId === membership.id} onClick={() => void removeMembership(item, membership)}><Trash2 className="h-3.5 w-3.5 text-rose-600" /></Button></div>) : <span className="text-xs text-charcoal-muted">Sınıf yok</span>}</div></td>
                     <td className="p-3 text-xs text-charcoal-muted">{task?.title || "Görev yok"}</td>
                     <td className="p-3 text-right"><div className="flex justify-end gap-2">{item.status === "pending_verification" && <Button size="sm" variant="primary" onClick={() => void changeStatus(item, "active")}><CheckCircle2 className="mr-1 h-4 w-4" /> Onayla</Button>}{item.status === "active" && <Button size="sm" variant="outline" onClick={() => void changeStatus(item, "suspended")}><UserX className="mr-1 h-4 w-4" /> Askıya Al</Button>}{item.status === "suspended" && <Button size="sm" variant="primary" onClick={() => void changeStatus(item, "active")}>Etkinleştir</Button>}<Button size="sm" variant="outline" onClick={() => openEditor(item)}><Pencil className="mr-1 h-4 w-4" /> Düzenle</Button></div></td>
                   </tr>;

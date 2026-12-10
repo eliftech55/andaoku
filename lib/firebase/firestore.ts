@@ -539,17 +539,17 @@ export async function saveExerciseAttempt(
   await setDoc(attemptRef, attempt);
 
   try {
-    const [moduleSnapshot, progressSnapshot, attempts] = await Promise.all([
+    const [moduleSnapshot, progressList, attempts] = await Promise.all([
       getDoc(doc(db, "learningModules", attempt.moduleId)),
-      getDoc(doc(db, "userProgress", `${attempt.userId}_${attempt.moduleId}`)),
+      getUserProgressList(attempt.userId),
       getUserExerciseAttempts(attempt.userId),
     ]);
     const module = moduleSnapshot.exists()
       ? ({ id: moduleSnapshot.id, ...moduleSnapshot.data() } as LearningModule)
       : null;
-    const existingProgress = progressSnapshot.exists()
-      ? (progressSnapshot.data() as UserProgress)
-      : null;
+    const existingProgress = progressList.find(
+      (progress) => progress.moduleId === attempt.moduleId
+    ) || null;
     const bestExerciseScores = getBestExerciseScoresForModule(
       attempts,
       attempt.moduleId,
@@ -768,10 +768,30 @@ export async function getTeacherAssignments(teacherId: string): Promise<TeacherA
   }
 }
 
-export async function createTeacherAssignment(assignment: Omit<TeacherAssignment, "id">): Promise<string> {
+export async function createTeacherAssignment(
+  assignment: Omit<TeacherAssignment, "id">
+): Promise<string> {
   try {
+    const cleanAssignment = {
+      teacherId: assignment.teacherId,
+      classId: assignment.classId,
+      assignmentType: assignment.assignmentType,
+      targetId: assignment.targetId,
+      title: assignment.title,
+      status: assignment.status,
+      ...(assignment.dueAt ? { dueAt: assignment.dueAt } : {}),
+      ...(assignment.assignmentType === "passage"
+        ? { passageId: assignment.passageId ?? assignment.targetId }
+        : {}),
+      ...(assignment.assignmentType === "exercise"
+        ? {
+            activityId: assignment.activityId ?? assignment.targetId,
+            ...(assignment.activityIds?.length ? { activityIds: assignment.activityIds } : {}),
+          }
+        : {}),
+    };
     const docRef = await addDoc(collection(db, "teacherAssignments"), {
-      ...assignment,
+      ...cleanAssignment,
       assignedAt: assignment.assignedAt || new Date().toISOString(),
     });
     return docRef.id;

@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { fetchActivities, fetchAllModules, fetchPassages } from "@/lib/services/contentService";
 import { getAssignmentsForStudent, getUserProgressList } from "@/lib/firebase/firestore";
-import { isModuleUnlocked } from "@/lib/services/moduleScoring";
+import { getAssignedModules, isModuleUnlocked } from "@/lib/services/moduleScoring";
 import type { Activity as LearningActivity, ExerciseKind, LearningModule, ReadingPassage, UserProgress } from "@/lib/types";
 import { AVAILABLE_EXERCISE_KINDS } from "@/lib/services/exerciseCatalog";
 
@@ -86,11 +86,13 @@ export default function OgrenmeYoluPage() {
           fetchPassages(),
           getAssignmentsForStudent(uid),
         ]);
-        setModules(mods);
+        const moduleAssignments = assignments.filter((assignment) => assignment.assignmentType === "module");
+        const assignedIds = new Set(moduleAssignments.map((assignment) => assignment.targetId));
+        setModules(getAssignedModules(mods, assignedIds));
         setProgressList(progs);
         setActivities(activityList);
         setPassages(passageList);
-        setAssignedModuleIds(new Set(assignments.filter((assignment) => assignment.assignmentType === "module").map((assignment) => assignment.targetId)));
+        setAssignedModuleIds(assignedIds);
       } catch (e) {
         console.error(e);
       } finally {
@@ -176,6 +178,11 @@ export default function OgrenmeYoluPage() {
       </section>
 
       <div className="space-y-6 relative before:absolute before:inset-0 before:left-7 before:w-1 before:bg-sage-200 before:hidden sm:before:block">
+        {modules.length === 0 && (
+          <p className="rounded-xl border border-sage-200 bg-white p-4 text-sm text-charcoal-muted">
+            Öğretmeniniz henüz modül atamadı. Atanan metin ve egzersizleri ana paneldeki görevlerden açabilirsiniz.
+          </p>
+        )}
         {modules.map((mod) => {
           const isCompleted = completedModuleIds.has(mod.id);
           const isUnlocked = assignedModuleIds.has(mod.id) || isModuleUnlocked(mod, modules, progressList);

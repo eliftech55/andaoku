@@ -7,9 +7,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getUserExerciseAttempts, getUserProgressList } from "@/lib/firebase/firestore";
+import { getAssignmentsForStudent, getUserExerciseAttempts, getUserProgressList } from "@/lib/firebase/firestore";
 import { fetchActivities, fetchAllModules } from "@/lib/services/contentService";
-import { isExerciseLevelUnlocked, isModuleUnlocked } from "@/lib/services/moduleScoring";
+import { isExerciseAvailable, isExerciseLevelUnlocked, isModuleUnlocked } from "@/lib/services/moduleScoring";
 import { ExerciseAttempt, ExerciseKind, Activity, LearningModule, UserProgress } from "@/lib/types";
 import { BookOpen, CheckCircle2, Eye, Lock, Play } from "lucide-react";
 import { AVAILABLE_EXERCISE_KINDS } from "@/lib/services/exerciseCatalog";
@@ -42,6 +42,8 @@ export default function StudentExercisesPage() {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [attempts, setAttempts] = useState<ExerciseAttempt[]>([]);
   const [progress, setProgress] = useState<UserProgress[]>([]);
+  const [assignedModuleIds, setAssignedModuleIds] = useState<Set<string>>(new Set());
+  const [assignedActivityIds, setAssignedActivityIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestedModuleId = searchParams.get("moduleId");
@@ -66,17 +68,29 @@ export default function StudentExercisesPage() {
     let active = true;
     async function load() {
       try {
-        const [moduleList, activityList, attemptList, progressList] = await Promise.all([
+        const [moduleList, activityList, attemptList, progressList, assignments] = await Promise.all([
           fetchAllModules(),
           fetchActivities(),
           getUserExerciseAttempts(userId),
           getUserProgressList(userId),
+          getAssignmentsForStudent(userId),
         ]);
         if (!active) return;
-        setModules(moduleList);
+        const assignedModules = new Set(
+          assignments
+            .filter((assignment) => assignment.assignmentType === "module")
+            .map((assignment) => assignment.targetId),
+        );
+        setModules(moduleList.filter((module) => assignedModules.has(module.id)));
         setActivities(activityList.filter((activity) => activity.level !== undefined));
         setAttempts(attemptList);
         setProgress(progressList);
+        setAssignedModuleIds(assignedModules);
+        setAssignedActivityIds(new Set(
+          assignments
+            .filter((assignment) => assignment.assignmentType === "exercise")
+            .flatMap((assignment) => [assignment.targetId, ...(assignment.activityIds || [])])
+        ));
       } catch (loadError) {
         console.error("Öğrenci egzersizleri yüklenemedi:", loadError);
         if (active) setError("Egzersizler yüklenemedi. Lütfen bağlantınızı kontrol edip yenileyin.");
@@ -111,9 +125,9 @@ export default function StudentExercisesPage() {
         <p className="text-sm text-charcoal-muted">Her egzersiz türü kolaydan zora beş seviyelidir. Yeni seviye, önceki seviyeden en az %70 alınca açılır. Denemeleriniz ve en iyi puanınız kaydedilir.</p>
       </header>
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">{error}</p>}
-      {modules.length === 0 && !error && <Card><CardContent className="p-6 text-sm text-charcoal-muted">Henüz yayımlanmış modül bulunmuyor.</CardContent></Card>}
+      {modules.length === 0 && !error && <Card><CardContent className="p-6 text-sm text-charcoal-muted">Öğretmeniniz henüz modül atamadı.</CardContent></Card>}
       {modules.map((module) => {
-        const moduleUnlocked = isModuleUnlocked(module, modules, progress);
+        const moduleUnlocked = assignedModuleIds.has(module.id) || isModuleUnlocked(module, modules, progress);
         const exerciseKinds = (module.exerciseTypes || []).filter((kind) => AVAILABLE_EXERCISE_KINDS.includes(kind));
         const assignedLevels = module.exerciseLevels || {};
         const moduleActivities = activities
@@ -125,6 +139,7 @@ export default function StudentExercisesPage() {
               (assignedLevels[activity.type as ExerciseKind] || [1, 2, 3, 4, 5]).includes(activity.level || 0)
           )
           .sort((left, right) => (left.level || 0) - (right.level || 0));
+        const hasAssignedExercise = moduleActivities.some((activity) => assignedActivityIds.has(activity.id));
         const moduleProgress = progress.find((item) => item.moduleId === module.id);
         return (
           <Card id={`exercise-module-${module.id}`} key={module.id} className="scroll-mt-6 border-sage-200">
@@ -138,7 +153,7 @@ export default function StudentExercisesPage() {
               <p className="text-sm text-charcoal-muted">Okuma: {moduleProgress?.readingScore === undefined ? "bekleniyor" : `%${moduleProgress.readingScore}`} · Egzersiz: {moduleProgress?.exerciseScore === undefined ? "bekleniyor" : `%${moduleProgress.exerciseScore}`}</p>
             </CardHeader>
             <CardContent className="space-y-5">
-              {!moduleUnlocked && (
+              {!moduleUnlocked && !hasAssignedExercise && (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                   Bu modülü açmak için önceki modülü en az %{module.requiredCompletionScore ?? 70} puanla tamamlamalısınız.
                 </p>
@@ -169,7 +184,11 @@ export default function StudentExercisesPage() {
                       <div className="grid gap-2 sm:grid-cols-5">
                         {levels.map((activity) => {
                           const score = bestScore(activity);
-                          const unlocked = moduleUnlocked && previousPassed(activity.level || 1);
+                          const unlocked = isExerciseAvailable(
+                            moduleUnlocked,
+                            previousPassed(activity.level || 1),
+                            assignedActivityIds.has(activity.id)
+                          );
                           const latest = activityAttempts(activity)[0];
                           return (
                             <Link

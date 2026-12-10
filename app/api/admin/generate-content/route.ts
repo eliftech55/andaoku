@@ -322,9 +322,19 @@ export async function GET(request: NextRequest) {
 
     const wasDeleted = await deleteInteraction(google, interactionId);
     if (interaction.status !== "completed") {
-      console.error("Gemini içerik üretimi tamamlanamadı:", interaction.status);
+      const providerErrors = (interaction.errors || [])
+        .map((item) => [item.code, item.message].filter(Boolean).join(": "))
+        .filter(Boolean);
+      console.error("Gemini içerik üretimi tamamlanamadı:", {
+        status: interaction.status,
+        errors: providerErrors,
+      });
       return NextResponse.json(
-        { error: "Gemini içerik üretimini tamamlayamadı. Lütfen yeniden deneyin." },
+        {
+          error: providerErrors.length
+            ? `Gemini üretimi ${interaction.status}: ${providerErrors.join("; ")}`
+            : `Gemini üretimi ${interaction.status} durumunda sonlandı. Lütfen yeniden deneyin.`,
+        },
         { status: 502, headers: { "Cache-Control": "no-store" } }
       );
     }

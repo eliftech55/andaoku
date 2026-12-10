@@ -1,4 +1,4 @@
-import { ExerciseDefinition, ExerciseKind } from "@/lib/types";
+import { Activity, ExerciseDefinition, ExerciseKind, LearningModule } from "@/lib/types";
 
 export const EXERCISE_LEVELS = [1, 2, 3, 4, 5] as const;
 
@@ -174,3 +174,51 @@ export const BUILT_IN_EXERCISE_DEFINITIONS: ExerciseDefinition[] = (
     };
   })
 );
+
+export interface ExerciseAssignmentOption {
+  id: ExerciseKind;
+  title: string;
+  activityIds: string[];
+}
+
+export function buildExerciseAssignmentOptions(
+  activities: Pick<Activity, "id" | "moduleId" | "title" | "type" | "level">[],
+  modules: Pick<LearningModule, "id" | "order">[]
+): ExerciseAssignmentOption[] {
+  const moduleOrder = new Map(modules.map((module) => [module.id, module.order]));
+  const groups = new Map<ExerciseKind, { title: string; levels: Map<number, string> }>();
+  const orderedActivities = [...activities].sort(
+    (left, right) =>
+      (moduleOrder.get(left.moduleId) ?? Number.MAX_SAFE_INTEGER) -
+        (moduleOrder.get(right.moduleId) ?? Number.MAX_SAFE_INTEGER) ||
+      (left.level ?? 0) - (right.level ?? 0)
+  );
+
+  for (const activity of orderedActivities) {
+    if (
+      !Number.isInteger(activity.level) ||
+      activity.level! < 1 ||
+      activity.level! > 5 ||
+      !AVAILABLE_EXERCISE_KINDS.includes(activity.type as ExerciseKind)
+    ) {
+      continue;
+    }
+
+    const kind = activity.type as ExerciseKind;
+    const group = groups.get(kind) || {
+      title: activity.title.replace(/\s+—\s+Seviye\s+\d+.*$/, ""),
+      levels: new Map<number, string>(),
+    };
+    if (!group.levels.has(activity.level!)) group.levels.set(activity.level!, activity.id);
+    groups.set(kind, group);
+  }
+
+  return Array.from(groups.entries())
+    .filter(([, group]) => [1, 2, 3, 4, 5].every((level) => group.levels.has(level)))
+    .map(([id, group]) => ({
+      id,
+      title: group.title,
+      activityIds: [1, 2, 3, 4, 5].map((level) => group.levels.get(level)!),
+    }))
+    .sort((left, right) => left.title.localeCompare(right.title, "tr"));
+}

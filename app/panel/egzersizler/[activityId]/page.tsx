@@ -8,7 +8,7 @@ import { ExerciseRunner, ExerciseResult } from "@/components/activities/Exercise
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { getUserExerciseAttempts, getUserProgressList, saveExerciseAttempt } from "@/lib/firebase/firestore";
+import { getAssignmentsForStudent, getUserExerciseAttempts, getUserProgressList, saveExerciseAttempt } from "@/lib/firebase/firestore";
 import { fetchActivities, fetchActivityById, fetchAllModules } from "@/lib/services/contentService";
 import { isExerciseLevelUnlocked, isModuleUnlocked } from "@/lib/services/moduleScoring";
 import { Activity, ExerciseAttempt, ExerciseKind, LearningModule } from "@/lib/types";
@@ -22,6 +22,7 @@ export default function RunExercisePage() {
   const { user, profile, loading: authLoading } = useAuth();
   const [activity, setActivity] = useState<Activity | null>(null);
   const [module, setModule] = useState<LearningModule | null>(null);
+  const [teacherAssigned, setTeacherAssigned] = useState(false);
   const [nextActivityId, setNextActivityId] = useState<string | null>(null);
   const [attempts, setAttempts] = useState<ExerciseAttempt[]>([]);
   const [loading, setLoading] = useState(true);
@@ -39,12 +40,13 @@ export default function RunExercisePage() {
     let active = true;
     async function load() {
       try {
-        const [loadedActivity, modules, attemptList, progressList, allActivities] = await Promise.all([
+        const [loadedActivity, modules, attemptList, progressList, allActivities, assignments] = await Promise.all([
           fetchActivityById(params.activityId),
           fetchAllModules(),
           getUserExerciseAttempts(userId),
           getUserProgressList(userId),
           fetchActivities(),
+          getAssignmentsForStudent(userId),
         ]);
         if (!active) return;
         if (!loadedActivity || !EXERCISE_KINDS.includes(loadedActivity.type as ExerciseKind) || !loadedActivity.level) {
@@ -61,20 +63,40 @@ export default function RunExercisePage() {
           setError("Bu egzersiz seviyesi şu anda öğrenci modülüne atanmamış.");
           return;
         }
-        if (!isModuleUnlocked(assignedModule, modules, progressList)) {
+        const isTeacherAssigned = assignments.some(
+          (assignment) =>
+            (assignment.assignmentType === "module" && assignment.targetId === assignedModule.id) ||
+            (assignment.assignmentType === "exercise" &&
+              (assignment.targetId === loadedActivity.id || assignment.activityIds?.includes(loadedActivity.id)))
+        );
+        const moduleUnlocked = isModuleUnlocked(assignedModule, modules, progressList);
+        if (!moduleUnlocked && !isTeacherAssigned) {
           setError("Bu modülü açmak için önceki modülü gereken puanla tamamlamalısınız.");
           return;
         }
         setActivity(loadedActivity);
         setModule(assignedModule);
+        setTeacherAssigned(isTeacherAssigned);
+        const bundleAssignment = assignments.find(
+          (assignment) => assignment.assignmentType === "exercise" &&
+            assignment.activityIds?.includes(loadedActivity.id)
+        );
         const assignedActivityIds = assignedModule.activityIds || [];
         const currentIndex = assignedActivityIds.indexOf(loadedActivity.id);
-        const nextAssignedActivityId =
-          currentIndex >= 0 ? assignedActivityIds[currentIndex + 1] : undefined;
+        const bundleIndex = bundleAssignment?.activityIds?.indexOf(loadedActivity.id) ?? -1;
+        const nextAssignedActivityId = bundleIndex >= 0
+          ? bundleAssignment?.activityIds?.[bundleIndex + 1]
+          : currentIndex >= 0 ? assignedActivityIds[currentIndex + 1] : undefined;
         const nextActivity = nextAssignedActivityId
           ? allActivities.find((item) => item.id === nextAssignedActivityId && item.status === "published")
           : undefined;
-        setNextActivityId(nextActivity?.id || null);
+        const nextActivityIsAssigned = nextActivity && assignments.some(
+          (assignment) =>
+            (assignment.assignmentType === "module" && assignment.targetId === assignedModule.id) ||
+            (assignment.assignmentType === "exercise" &&
+              (assignment.targetId === nextActivity.id || assignment.activityIds?.includes(nextActivity.id)))
+        );
+        setNextActivityId(nextActivity && (moduleUnlocked || nextActivityIsAssigned) ? nextActivity.id : null);
         setAttempts(attemptList);
       } catch (loadError) {
         console.error("Egzersiz açılamadı:", loadError);
@@ -144,7 +166,7 @@ export default function RunExercisePage() {
         attempt.level === previousLevel
       ).map((attempt) => attempt.score))
     : 100;
-  if (!isExerciseLevelUnlocked(activity.level || 1, previousBest)) {
+  if (!teacherAssigned && !isExerciseLevelUnlocked(activity.level || 1, previousBest)) {
     return (
       <div className="container mx-auto max-w-3xl space-y-5 px-4 py-10">
         <Card><CardContent className="space-y-3 p-6">
