@@ -14,7 +14,74 @@ import {
   LineChart,
   GraduationCap,
   ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Settings,
+  Target,
 } from "lucide-react";
+
+const implementedFeatures = [
+  {
+    title: "Başlangıç Seviye Tespiti",
+    icon: Target,
+    desc: "Okuma hızınızı (WPM) ve okuduğunu anlama düzeyinizi ayrı ayrı ölçen başlangıç değerlendirmesiyle size uygun rota oluşturulur.",
+  },
+  {
+    title: "Okuma Hızı ve WPM Ölçümü",
+    icon: Zap,
+    desc: "Okuma süreniz ve kelime sayınız üzerinden dakikadaki okuma hızınızı ölçün; hız gelişimini anlama puanından bağımsız takip edin.",
+  },
+  {
+    title: "Okuduğunu Anlama Değerlendirmesi",
+    icon: BrainCircuit,
+    desc: "Okuma sonrasında metne dayalı soruları yanıtlayın ve anlama puanınızı WPM sonucunuzla birlikte görün.",
+  },
+  {
+    title: "Standart, Blok ve RSVP Okuma",
+    icon: BookOpen,
+    desc: "Okuma Laboratuvarında standart metin, kelime gruplarıyla blok okuma ve RSVP flaş gösterim yöntemlerini deneyin.",
+  },
+  {
+    title: "Görsel Dikkat ve Göz Egzersizleri",
+    icon: Eye,
+    desc: "Görsel dikkat matrisi, hareketli hedef takibi ve sakkadik sağ-sol bakış gibi seviyeli egzersizlerle tarama ve odaklanma çalışın.",
+  },
+  {
+    title: "Okuma Akıcılığı ve Ritim",
+    icon: Activity,
+    desc: "Akıcı okuma ve regresyonu azaltmaya yönelik ritim çalışmalarıyla metin üzerinde daha dengeli bir tempo geliştirin.",
+  },
+  {
+    title: "Kişisel Öğrenme Yolu",
+    icon: Compass,
+    desc: "Öneri motoru, geçmiş sonuçlarınıza ve modül ilerlemenize göre sıradaki çalışma için yönlendirme sunar.",
+  },
+  {
+    title: "Modüllerle Kademeli İlerleme",
+    icon: CheckCircle2,
+    desc: "Bireysel kullanıcılar modüllerde ön koşulları sırayla tamamlayarak ilerler. Bir modülün açılması için tamamlanma puanı en az %75 olmalıdır.",
+  },
+  {
+    title: "Okuma Metni Kütüphanesi",
+    icon: Sparkles,
+    desc: "Kolay, orta ve zor seviyelerdeki yayımlanmış okuma metinlerini laboratuvarda çalışın ve tamamladığınız seansları tekrar inceleyin.",
+  },
+  {
+    title: "Gelişim Grafikleri ve Geçmişi",
+    icon: LineChart,
+    desc: "Tamamlanan seansları, WPM değerlerini, anlama puanlarını ve modül ilerlemesini gelişim ekranından takip edin.",
+  },
+  {
+    title: "Öğretmen ve Sınıf Yönetimi",
+    icon: GraduationCap,
+    desc: "Öğretmenler sınıf oluşturabilir; öğrencilere metin, egzersiz veya modül atayabilir, metin gönderirken sınıf seçebilir ve WPM-anlama sonuçlarını PDF raporu olarak indirebilir.",
+  },
+  {
+    title: "Profil ve Okuma Tercihleri",
+    icon: Settings,
+    desc: "Profil bilgilerinizi ve okuma ekranı tercihlerinizi, yazı boyutu ve tema seçenekleriyle kişiselleştirin.",
+  },
+];
 
 export default function OzelliklerPage() {
   const modulesList = [
@@ -78,7 +145,7 @@ export default function OzelliklerPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {modulesList.map((m, idx) => {
+        {implementedFeatures.map((m, idx) => {
           const Icon = m.icon;
           return (
             <Card key={idx} className="border-sage-200 hover:shadow-md transition-shadow">
@@ -98,15 +165,21 @@ export default function OzelliklerPage() {
 
       <div className="rounded-3xl bg-ivory-warm border border-sage-300 p-8 sm:p-12 text-center space-y-6">
         <h2 className="text-2xl sm:text-3xl font-bold font-serif text-charcoal">
-          Bu Özellikleri Kendi Okuma Seanslarınızda Deneyin
+          Gerçek çalışma akışını hemen deneyin
         </h2>
         <p className="text-sm text-charcoal-muted max-w-md mx-auto">
-          Okuma laboratuvarını başlatarak standart, blok ve RSVP modlarını hemen test edebilirsiniz.
+          Başlangıç seviyenizi ölçün veya Okuma Laboratuvarında bir metinle çalışmaya başlayın.
         </p>
         <div className="flex justify-center gap-4">
-          <Link href="/panel/okuma-laboratuvari">
+          <Link href="/panel/baslangic-sinavi">
             <Button size="lg" variant="amber" className="font-bold">
-              Okuma Laboratuvarına Git
+              Başlangıç Sınavı
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+          </Link>
+          <Link href="/panel/okuma-laboratuvari">
+            <Button size="lg" variant="outline" className="font-bold">
+              Okuma Laboratuvarı
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </Link>
