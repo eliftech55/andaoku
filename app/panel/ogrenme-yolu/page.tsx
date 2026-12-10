@@ -25,8 +25,8 @@ import {
   Eye,
 } from "lucide-react";
 import { fetchActivities, fetchAllModules, fetchPassages } from "@/lib/services/contentService";
-import { getAssignmentsForStudent, getUserProgressList } from "@/lib/firebase/firestore";
-import { getAssignedModules, isModuleUnlocked } from "@/lib/services/moduleScoring";
+import { getAssignmentsForStudent, getUserClassMemberships, getUserProgressList } from "@/lib/firebase/firestore";
+import { getAssignedModules, getModuleCompletionScore, isModuleUnlocked } from "@/lib/services/moduleScoring";
 import type { Activity as LearningActivity, ExerciseKind, LearningModule, ReadingPassage, UserProgress } from "@/lib/types";
 import { AVAILABLE_EXERCISE_KINDS } from "@/lib/services/exerciseCatalog";
 
@@ -79,16 +79,20 @@ export default function OgrenmeYoluPage() {
     async function loadData() {
       const uid = user?.uid || profile?.uid || "demo-learner-123";
       try {
-        const [mods, progs, activityList, passageList, assignments] = await Promise.all([
+        const [mods, progs, activityList, passageList, assignments, memberships] = await Promise.all([
           fetchAllModules(),
           getUserProgressList(uid),
           fetchActivities(),
           fetchPassages(),
           getAssignmentsForStudent(uid),
+          getUserClassMemberships(uid),
         ]);
         const moduleAssignments = assignments.filter((assignment) => assignment.assignmentType === "module");
         const assignedIds = new Set(moduleAssignments.map((assignment) => assignment.targetId));
-        setModules(getAssignedModules(mods, assignedIds));
+        const visibleModules = memberships.length > 0
+          ? getAssignedModules(mods, assignedIds)
+          : mods;
+        setModules(visibleModules.sort((left, right) => left.order - right.order));
         setProgressList(progs);
         setActivities(activityList);
         setPassages(passageList);
@@ -106,7 +110,7 @@ export default function OgrenmeYoluPage() {
     modules
       .filter((module) => {
         const progress = progressList.find((item) => item.moduleId === module.id);
-        return (progress?.overallScore ?? 0) >= (module.requiredCompletionScore ?? 70);
+        return (progress?.overallScore ?? 0) >= getModuleCompletionScore(module);
       })
       .map((module) => module.id)
   );
@@ -172,7 +176,7 @@ export default function OgrenmeYoluPage() {
           </div>
         ) : (
           <p className="rounded-xl border border-sage-200 bg-white p-4 text-sm text-charcoal-muted">
-            Henüz tamamlanan modül yok. Modül puanınız en az %70 olduğunda burada görünür.
+            Henüz tamamlanan modül yok. Modül puanınız en az %75 olduğunda burada görünür.
           </p>
         )}
       </section>

@@ -22,13 +22,13 @@ import {
   Calendar,
   AlertCircle,
 } from "lucide-react";
-import { getAssignmentsForStudent, getUserAssessmentResults, getUserProgressList, getUserReadingSessions } from "@/lib/firebase/firestore";
+import { getAssignmentsForStudent, getUserAssessmentResults, getUserClassMemberships, getUserProgressList, getUserReadingSessions } from "@/lib/firebase/firestore";
 import { AssessmentResult, LearningModule, UserProgress, ReadingSession, TeacherAssignment } from "@/lib/types";
 import { generateLearningRecommendation } from "@/lib/services/recommendationEngine";
 import { fetchAllModules, fetchActivities } from "@/lib/services/contentService";
 import { ProgressCharts } from "@/components/charts/ProgressCharts";
 import { formatDuration } from "@/lib/utils";
-import { getAssignedModules, isModuleUnlocked } from "@/lib/services/moduleScoring";
+import { getAssignedModules, getModuleCompletionScore, isModuleUnlocked } from "@/lib/services/moduleScoring";
 
 export default function UserDashboardPage() {
   const { user, profile } = useAuth();
@@ -39,6 +39,7 @@ export default function UserDashboardPage() {
   const [modules, setModules] = useState<LearningModule[]>([]);
   const [readingSessions, setReadingSessions] = useState<ReadingSession[]>([]);
   const [assignments, setAssignments] = useState<TeacherAssignment[]>([]);
+  const [isClassStudent, setIsClassStudent] = useState(false);
   const [recommendation, setRecommendation] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -47,13 +48,14 @@ export default function UserDashboardPage() {
       const uid = user?.uid || profile?.uid || "demo-learner-123";
 
       try {
-        const [results, progress, sessions, modules, activities, teacherAssignments] = await Promise.all([
+        const [results, progress, sessions, modules, activities, teacherAssignments, classMemberships] = await Promise.all([
           getUserAssessmentResults(uid),
           getUserProgressList(uid),
           getUserReadingSessions(uid),
           fetchAllModules(),
           fetchActivities(),
           getAssignmentsForStudent(uid),
+          getUserClassMemberships(uid),
         ]);
 
         const assignedModuleIds = new Set(
@@ -61,17 +63,22 @@ export default function UserDashboardPage() {
             .filter((assignment) => assignment.assignmentType === "module")
             .map((assignment) => assignment.targetId),
         );
-        const assignedModules = modules
-          .filter((module) => assignedModuleIds.has(module.id))
+        const isClassStudent = classMemberships.length > 0;
+        const visibleModules = isClassStudent
+          ? modules.filter((module) => assignedModuleIds.has(module.id))
+          : modules;
+        const assignedModules = visibleModules
           .sort((left, right) => left.order - right.order);
         const assignedActivityIds = new Set(
           teacherAssignments
             .filter((assignment) => assignment.assignmentType === "exercise")
             .flatMap((assignment) => [assignment.targetId, ...(assignment.activityIds || [])]),
         );
-        const assignedActivities = activities.filter(
-          (activity) => assignedModuleIds.has(activity.moduleId) || assignedActivityIds.has(activity.id),
-        );
+        const assignedActivities = isClassStudent
+          ? activities.filter(
+              (activity) => assignedModuleIds.has(activity.moduleId) || assignedActivityIds.has(activity.id),
+            )
+          : activities;
 
         setAssessmentResults(results);
         setProgressList(progress);
@@ -79,6 +86,7 @@ export default function UserDashboardPage() {
         setModules(assignedModules);
         setReadingSessions(sessions);
         setAssignments(teacherAssignments);
+        setIsClassStudent(isClassStudent);
 
         // Kural tabanlı öneri motorunu çalıştır
         const rec = generateLearningRecommendation({
@@ -131,10 +139,10 @@ export default function UserDashboardPage() {
       .filter((assignment) => assignment.assignmentType === "module")
       .map((assignment) => assignment.targetId),
   );
-  const assignedModules = getAssignedModules(modules, assignedModuleIds);
+  const assignedModules = isClassStudent ? getAssignedModules(modules, assignedModuleIds) : modules;
   const completedModulesCount = assignedModules.filter((module) => {
     const progress = progressList.find((item) => item.moduleId === module.id);
-    return (progress?.overallScore ?? 0) >= (module.requiredCompletionScore ?? 70);
+    return (progress?.overallScore ?? 0) >= getModuleCompletionScore(module);
   }).length;
   const totalActivitiesCount = readingSessions.length;
   const displayName =
@@ -285,7 +293,7 @@ export default function UserDashboardPage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 pt-2">
             {assignedModules.map((module) => {
               const progress = progressList.find((item) => item.moduleId === module.id);
-              const requiredScore = module.requiredCompletionScore ?? 70;
+              const requiredScore = getModuleCompletionScore(module);
               const isCompleted = (progress?.overallScore ?? 0) >= requiredScore;
               const isUnlocked = assignedModuleIds.has(module.id) || isModuleUnlocked(module, modules, progressList);
               const content = (

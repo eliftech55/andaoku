@@ -285,7 +285,7 @@ function OkumaLaboratuvariContent() {
                 <Badge variant="amber" className="mb-2">Modül Çalışması</Badge>
                 <h2 className="text-xl font-bold font-serif text-charcoal">{selectedModule.title}</h2>
                 <p className="mt-1 text-sm text-charcoal-muted">
-                  Modülü tamamlamak için gereken puan: <strong>%{selectedModule.requiredCompletionScore || 70}</strong>
+                  Modülü tamamlamak için gereken puan: <strong>%{selectedModule.requiredCompletionScore === 70 ? 75 : selectedModule.requiredCompletionScore || 75}</strong>
                 </p>
               </div>
               <div className="text-right">

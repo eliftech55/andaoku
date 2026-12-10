@@ -165,7 +165,7 @@ export default function ModuleManagementPage() {
       readingPassageId: passageId,
       exerciseTypes: [],
       activityIds: [],
-      requiredCompletionScore: 70,
+      requiredCompletionScore: 75,
       order: Math.max(0, ...modules.map((item) => item.order)) + 1,
       prerequisites,
       estimatedDuration: duration,
@@ -364,7 +364,7 @@ export default function ModuleManagementPage() {
               )}
               <div className="rounded-xl bg-ivory-warm p-4 text-sm text-charcoal-muted">
                 <p className="font-semibold text-charcoal">Modül geçiş koşulu</p>
-                <p>Okuma anlama puanı ve atanan egzersiz puanları ortalaması en az %70 olmalıdır.</p>
+                <p>Okuma anlama puanı ve atanan egzersiz puanları ortalaması en az %75 olmalıdır.</p>
               </div>
               <div className="flex justify-end gap-2">
                 <Button type="button" size="sm" variant="outline" onClick={() => setFormOpen(false)}>İptal</Button>

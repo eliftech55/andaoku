@@ -155,7 +155,7 @@ export default function StudentExercisesPage() {
             <CardContent className="space-y-5">
               {!moduleUnlocked && !hasAssignedExercise && (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                  Bu modülü açmak için önceki modülü en az %{module.requiredCompletionScore ?? 70} puanla tamamlamalısınız.
+                  Bu modülü açmak için önceki modülü en az %{module.requiredCompletionScore === 70 ? 75 : module.requiredCompletionScore ?? 75} puanla tamamlamalısınız.
                 </p>
               )}
               {module.readingPassageId && moduleUnlocked && (

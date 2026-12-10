@@ -5,7 +5,7 @@ import { ExerciseKind, LearningModule, UserProgress } from "../lib/types";
 const exerciseTypes: ExerciseKind[] = ["peripheral_vision", "target_scan"];
 
 describe("module scoring", () => {
-  it("averages reading and exercise scores equally and completes at 70", () => {
+  it("averages reading and exercise scores equally and completes at 75", () => {
     const result = calculateModuleScore({
       readingScore: 80,
       exerciseTypes,
@@ -17,7 +17,7 @@ describe("module scoring", () => {
     expect(result.isComplete).toBe(true);
   });
 
-  it("does not complete a module below the 70-point threshold", () => {
+  it("does not complete a module below the 75-point threshold", () => {
     const result = calculateModuleScore({
       readingScore: 68,
       exerciseTypes: ["peripheral_vision"],
@@ -28,7 +28,7 @@ describe("module scoring", () => {
     expect(result.isComplete).toBe(false);
   });
 
-  it("completes a module when the combined score is exactly 70", () => {
+  it("does not complete a module when the combined score is exactly 70", () => {
     const result = calculateModuleScore({
       readingScore: 80,
       exerciseTypes: ["peripheral_vision"],
@@ -36,7 +36,7 @@ describe("module scoring", () => {
     });
 
     expect(result.overallScore).toBe(70);
-    expect(result.isComplete).toBe(true);
+    expect(result.isComplete).toBe(false);
   });
 
   it("uses the module-specific completion threshold", () => {
@@ -142,7 +142,7 @@ describe("module unlocking", () => {
       userId: "user-1",
       moduleId: "module-1",
       status: "completed",
-      overallScore: 70,
+      overallScore: 75,
       completionPercentage: 70,
       attemptCount: 1,
       lastActivityAt: "",
@@ -158,7 +158,7 @@ describe("module unlocking", () => {
       userId: "user-1",
       moduleId: "module-1",
       status: "in_progress",
-      overallScore: 74,
+      overallScore: 75,
       completionPercentage: 74,
       attemptCount: 1,
       lastActivityAt: "",

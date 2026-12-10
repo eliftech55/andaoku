@@ -149,7 +149,7 @@ export default function GelisimRaporlariPage() {
       <section className="space-y-4">
         <div>
           <h2 className="text-xl font-bold font-serif text-charcoal">Modül Başarı Durumu</h2>
-          <p className="mt-1 text-xs text-charcoal-muted">Modül puanı, okuma anlama ve atanan egzersiz puanlarının eşit ağırlıklı ortalamasıdır. Geçiş için en az %70 gerekir.</p>
+          <p className="mt-1 text-xs text-charcoal-muted">Modül puanı, okuma anlama ve atanan egzersiz puanlarının eşit ağırlıklı ortalamasıdır. Geçiş için en az %75 gerekir.</p>
         </div>
         {moduleProgress.length === 0 ? (
           <div className="rounded-2xl border border-sage-200 bg-white p-6 text-center text-xs text-charcoal-muted">

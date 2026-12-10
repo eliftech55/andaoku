@@ -43,7 +43,7 @@ import {
   BUILT_IN_EXERCISE_DEFINITIONS,
   EXERCISE_KINDS_BY_DIFFICULTY,
 } from "../services/exerciseCatalog";
-import { calculateModuleScore } from "../services/moduleScoring";
+import { calculateModuleScore, getModuleCompletionScore } from "../services/moduleScoring";
 
 const FIRESTORE_IN_QUERY_LIMIT = 30;
 
@@ -382,7 +382,7 @@ export async function assignExercisesToModule(
     exerciseTypes,
     exerciseLevels: normalizedLevels,
     activityIds: nextActivities.map((activity) => activity.id),
-    requiredCompletionScore: 70,
+    requiredCompletionScore: 75,
     updatedAt: new Date().toISOString(),
   }, { merge: true });
   await batch.commit();
@@ -582,7 +582,7 @@ export async function saveExerciseAttempt(
       readingScore: existingProgress?.readingScore,
       exerciseTypes: module?.exerciseTypes || [],
       bestExerciseScores,
-      requiredCompletionScore: module?.requiredCompletionScore ?? 70,
+      requiredCompletionScore: getModuleCompletionScore(module),
     });
     const now = new Date().toISOString();
     await setDoc(doc(db, "userProgress", `${attempt.userId}_${attempt.moduleId}`), {
@@ -628,7 +628,7 @@ export async function saveModuleReadingScore(
     readingScore: bestReadingScore,
     exerciseTypes: module?.exerciseTypes || [],
     bestExerciseScores,
-    requiredCompletionScore: module?.requiredCompletionScore ?? 70,
+    requiredCompletionScore: getModuleCompletionScore(module),
   });
   const now = new Date().toISOString();
   await setDoc(doc(db, "userProgress", `${userId}_${moduleId}`), {

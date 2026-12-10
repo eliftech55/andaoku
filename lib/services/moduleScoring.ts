@@ -13,11 +13,20 @@ interface ModuleScore {
   isComplete: boolean;
 }
 
+export const MODULE_COMPLETION_SCORE = 75;
+
+export function getModuleCompletionScore(module?: Pick<LearningModule, "requiredCompletionScore"> | null): number {
+  // 70, önceki varsayılandı; mevcut modüller de yeni %75 kuralına taşınır.
+  return module?.requiredCompletionScore === 70
+    ? MODULE_COMPLETION_SCORE
+    : module?.requiredCompletionScore ?? MODULE_COMPLETION_SCORE;
+}
+
 export function calculateModuleScore({
   readingScore,
   exerciseTypes,
   bestExerciseScores,
-  requiredCompletionScore = 70,
+  requiredCompletionScore = MODULE_COMPLETION_SCORE,
 }: ModuleScoreInput): ModuleScore {
   const exerciseScore = exerciseTypes.length
     ? Math.round(
@@ -72,7 +81,7 @@ export function isModuleUnlocked(
     return Boolean(
       prerequisiteModule &&
       (prerequisiteProgress?.overallScore ?? 0) >=
-        (prerequisiteModule.requiredCompletionScore ?? 70)
+        getModuleCompletionScore(prerequisiteModule)
     );
   });
 }
