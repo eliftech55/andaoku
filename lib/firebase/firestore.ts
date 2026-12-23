@@ -37,6 +37,9 @@ import {
   UserProfile,
   UserRole,
   UserActivitySummary,
+  ChallengeRoom,
+  ChallengeParticipant,
+  ChallengeResult,
 } from "../types";
 import {
   AVAILABLE_EXERCISE_KINDS,
@@ -853,6 +856,60 @@ export async function getAssignmentsForStudent(userId: string): Promise<TeacherA
     console.error("Öğrenci atamaları getirilemedi:", error);
     return [];
   }
+}
+
+export async function createChallengeRoom(room: Omit<ChallengeRoom, "id">): Promise<string> {
+  const ref = await addDoc(collection(db, "challengeRooms"), room);
+  return ref.id;
+}
+
+export async function getChallengeRoomByCode(code: string): Promise<ChallengeRoom | null> {
+  const snapshot = await getDocs(query(
+    collection(db, "challengeRooms"),
+    where("code", "==", code.trim().toUpperCase()),
+    limit(1),
+  ));
+  const item = snapshot.docs[0];
+  return item ? ({ id: item.id, ...item.data() } as ChallengeRoom) : null;
+}
+
+export async function updateChallengeRoom(
+  roomId: string,
+  changes: Partial<Pick<ChallengeRoom, "status" | "startedAt" | "finishedAt">>,
+): Promise<void> {
+  await updateDoc(doc(db, "challengeRooms", roomId), changes);
+}
+
+export async function joinChallengeRoom(
+  roomId: string,
+  participant: Omit<ChallengeParticipant, "id" | "roomId">,
+): Promise<void> {
+  await setDoc(doc(db, "challengeParticipants", `${roomId}_${participant.userId}`), {
+    roomId,
+    ...participant,
+  }, { merge: true });
+}
+
+export async function getChallengeParticipants(roomId: string): Promise<ChallengeParticipant[]> {
+  const snapshot = await getDocs(query(
+    collection(db, "challengeParticipants"),
+    where("roomId", "==", roomId),
+  ));
+  return snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as ChallengeParticipant)
+    .sort((left, right) => left.joinedAt.localeCompare(right.joinedAt));
+}
+
+export async function saveChallengeResult(result: Omit<ChallengeResult, "id">): Promise<void> {
+  await setDoc(doc(db, "challengeResults", `${result.roomId}_${result.userId}`), result, { merge: true });
+}
+
+export async function getChallengeResults(roomId: string): Promise<ChallengeResult[]> {
+  const snapshot = await getDocs(query(
+    collection(db, "challengeResults"),
+    where("roomId", "==", roomId),
+  ));
+  return snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as ChallengeResult)
+    .sort((left, right) => right.score - left.score || left.durationSeconds - right.durationSeconds);
 }
 
 export async function getAssignmentSubmissions(assignmentIds: string[]): Promise<AssignmentSubmission[]> {

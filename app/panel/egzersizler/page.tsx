@@ -7,7 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getAssignmentsForStudent, getUserExerciseAttempts, getUserProgressList } from "@/lib/firebase/firestore";
+import { getAssignmentsForStudent, getUserClassMemberships, getUserExerciseAttempts, getUserProgressList } from "@/lib/firebase/firestore";
 import { fetchActivities, fetchAllModules } from "@/lib/services/contentService";
 import { isExerciseAvailable, isExerciseLevelUnlocked, isModuleUnlocked } from "@/lib/services/moduleScoring";
 import { ExerciseAttempt, ExerciseKind, Activity, LearningModule, UserProgress } from "@/lib/types";
@@ -68,12 +68,13 @@ export default function StudentExercisesPage() {
     let active = true;
     async function load() {
       try {
-        const [moduleList, activityList, attemptList, progressList, assignments] = await Promise.all([
+        const [moduleList, activityList, attemptList, progressList, assignments, memberships] = await Promise.all([
           fetchAllModules(),
           fetchActivities(),
           getUserExerciseAttempts(userId),
           getUserProgressList(userId),
           getAssignmentsForStudent(userId),
+          getUserClassMemberships(userId),
         ]);
         if (!active) return;
         const assignedModules = new Set(
@@ -81,7 +82,11 @@ export default function StudentExercisesPage() {
             .filter((assignment) => assignment.assignmentType === "module")
             .map((assignment) => assignment.targetId),
         );
-        setModules(moduleList.filter((module) => assignedModules.has(module.id)));
+        // Sınıf üyesi öğrenciler yalnızca öğretmenlerinin atadığı modülleri görür.
+        // Sınıf üyeliği olmayan e-posta kullanıcıları standart modül yolunu kullanır.
+        setModules(memberships.length > 0
+          ? moduleList.filter((module) => assignedModules.has(module.id))
+          : moduleList);
         setActivities(activityList.filter((activity) => activity.level !== undefined));
         setAttempts(attemptList);
         setProgress(progressList);

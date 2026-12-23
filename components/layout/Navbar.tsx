@@ -16,6 +16,7 @@ import {
   Settings,
   Shield,
   LogOut,
+  Swords,
 } from "lucide-react";
 
 export function Navbar() {
@@ -105,6 +106,9 @@ export function Navbar() {
                 >
                   <span>Başlangıç Sınavı</span>
                   <Badge variant="amber" className="text-[9px] px-1.5 py-0">Seviye Tespit</Badge>
+                </Link>
+                <Link href="/panel/meydan-okuma" className={`transition-colors hover:text-brand-700 flex items-center gap-1 font-semibold ${isActive("/panel/meydan-okuma") ? "text-amber-700" : "text-charcoal-muted"}`}>
+                  <Swords className="h-4 w-4" /> Meydan Okuma
                 </Link>
               </>
             )}
@@ -230,6 +234,14 @@ export function Navbar() {
             className="block px-3 py-2 rounded-lg text-sm font-medium text-charcoal hover:bg-ivory-beige"
           >
             Okuma Laboratuvarı
+          </Link>
+
+          <Link
+            href="/panel/meydan-okuma"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block px-3 py-2 rounded-lg text-sm font-medium text-charcoal hover:bg-ivory-beige"
+          >
+            Meydan Okuma
           </Link>
 
           <div className="pt-3 border-t border-sage-200 flex flex-col gap-2">

@@ -8,7 +8,7 @@ import { ExerciseRunner, ExerciseResult } from "@/components/activities/Exercise
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { getAssignmentsForStudent, getUserExerciseAttempts, getUserProgressList, saveExerciseAttempt } from "@/lib/firebase/firestore";
+import { getAssignmentsForStudent, getUserClassMemberships, getUserExerciseAttempts, getUserProgressList, saveExerciseAttempt } from "@/lib/firebase/firestore";
 import { fetchActivities, fetchActivityById, fetchAllModules } from "@/lib/services/contentService";
 import { isExerciseLevelUnlocked, isModuleUnlocked } from "@/lib/services/moduleScoring";
 import { Activity, ExerciseAttempt, ExerciseKind, LearningModule } from "@/lib/types";
@@ -40,13 +40,14 @@ export default function RunExercisePage() {
     let active = true;
     async function load() {
       try {
-        const [loadedActivity, modules, attemptList, progressList, allActivities, assignments] = await Promise.all([
+        const [loadedActivity, modules, attemptList, progressList, allActivities, assignments, memberships] = await Promise.all([
           fetchActivityById(params.activityId),
           fetchAllModules(),
           getUserExerciseAttempts(userId),
           getUserProgressList(userId),
           fetchActivities(),
           getAssignmentsForStudent(userId),
+          getUserClassMemberships(userId),
         ]);
         if (!active) return;
         if (!loadedActivity || !EXERCISE_KINDS.includes(loadedActivity.type as ExerciseKind) || !loadedActivity.level) {
@@ -55,20 +56,26 @@ export default function RunExercisePage() {
         }
         const assignedModule = modules.find((item) => item.id === loadedActivity.moduleId);
         const assignedLevels = assignedModule?.exerciseLevels?.[loadedActivity.type as ExerciseKind];
+        const isTeacherAssigned = assignments.some(
+          (assignment) =>
+            (assignment.assignmentType === "module" && assignment.targetId === assignedModule?.id) ||
+            (assignment.assignmentType === "exercise" &&
+              (assignment.targetId === loadedActivity.id || assignment.activityIds?.includes(loadedActivity.id)))
+        );
         const isAssigned =
           assignedModule?.exerciseTypes?.includes(loadedActivity.type as ExerciseKind) &&
           (assignedModule.activityIds?.includes(loadedActivity.id) ?? true) &&
           (!assignedLevels || assignedLevels.includes(loadedActivity.level || 0));
-        if (!assignedModule || !isAssigned) {
+        const standardUser = memberships.length === 0;
+        const activityBelongsToModule = Boolean(
+          assignedModule &&
+          (assignedModule.activityIds?.includes(loadedActivity.id) ?? true) &&
+          (!assignedLevels || assignedLevels.includes(loadedActivity.level || 0))
+        );
+        if (!assignedModule || (!standardUser && !isAssigned && !isTeacherAssigned) || (standardUser && !activityBelongsToModule)) {
           setError("Bu egzersiz seviyesi şu anda öğrenci modülüne atanmamış.");
           return;
         }
-        const isTeacherAssigned = assignments.some(
-          (assignment) =>
-            (assignment.assignmentType === "module" && assignment.targetId === assignedModule.id) ||
-            (assignment.assignmentType === "exercise" &&
-              (assignment.targetId === loadedActivity.id || assignment.activityIds?.includes(loadedActivity.id)))
-        );
         const moduleUnlocked = isModuleUnlocked(assignedModule, modules, progressList);
         if (!moduleUnlocked && !isTeacherAssigned) {
           setError("Bu modülü açmak için önceki modülü gereken puanla tamamlamalısınız.");

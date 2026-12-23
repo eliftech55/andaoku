@@ -357,6 +357,42 @@ export interface UserAssignment {
   status: "active" | "completed" | "closed";
 }
 
+export type ChallengeRoomStatus = "waiting" | "active" | "finished";
+
+export interface ChallengeRoom {
+  id: string;
+  code: string;
+  hostId: string;
+  hostName: string;
+  activityId: string;
+  activityTitle: string;
+  activityKind: ExerciseKind;
+  status: ChallengeRoomStatus;
+  createdAt: string;
+  startedAt?: string;
+  finishedAt?: string;
+}
+
+export interface ChallengeParticipant {
+  id: string;
+  roomId: string;
+  userId: string;
+  displayName: string;
+  joinedAt: string;
+}
+
+export interface ChallengeResult {
+  id: string;
+  roomId: string;
+  userId: string;
+  displayName: string;
+  score: number;
+  correctCount: number;
+  totalCount: number;
+  durationSeconds: number;
+  completedAt: string;
+}
+
 export interface AuditLog {
   id: string;
   actorId: string;
