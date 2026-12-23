@@ -25,7 +25,7 @@ const KIND_LABELS: Record<ExerciseKind, string> = {
   target_scan: "Hedef ve Harf Tarama",
   eye_saccade: "Göz Sıçraması",
   flash_words: "Flaş Kelime Tanıma",
-  point_tracking: "Nokta Takibi",
+  point_tracking: "Çizgi Takibi",
   infinity_tracking: "Sekiz Takibi",
   chunk_reading: "Kelime Grubu Flaş",
   pacer_reading: "Rehberli Satır Takibi",

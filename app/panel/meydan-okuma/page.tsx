@@ -47,10 +47,15 @@ export default function ChallengePage() {
     [activities, selectedActivityId],
   );
   const challengeActivities = useMemo(
-    () => activities
-      .filter((activity) => activity.type === (room?.activityKind || selectedKind))
-      .sort((left, right) => (left.level || 0) - (right.level || 0))
-      .slice(0, 5),
+    () => {
+      const candidates = activities
+        .filter((activity) => activity.type === (room?.activityKind || selectedKind))
+        .sort((left, right) => (left.level || 0) - (right.level || 0));
+      return Array.from({ length: 5 }, (_, index) =>
+        candidates.find((activity) => activity.level === index + 1) || candidates[index]
+      ).filter((activity): activity is Activity => Boolean(activity))
+        .map((activity, index) => ({ ...activity, level: index + 1 }));
+    },
     [activities, room?.activityKind, selectedKind],
   );
   const isHost = room?.hostId === uid;
