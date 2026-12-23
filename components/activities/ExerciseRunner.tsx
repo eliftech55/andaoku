@@ -156,6 +156,7 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
   const [timeLeft, setTimeLeft] = useState(durationSeconds);
   const [inside, setInside] = useState(false);
   const [trackingPercent, setTrackingPercent] = useState(0);
+  const routeName = ["Temel Tarama", "Tek 8 Döngüsü", "Zikzak Takibi", "Tek Spiral", "Usta Kaos"][Math.min(5, Math.max(1, level)) - 1];
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
@@ -178,22 +179,20 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
   const routePoint = (progress: number, currentLevel: number) => {
     const t = progress * Math.PI * 2;
     if (currentLevel === 1) {
-      const rawSegment = progress * 6;
-      const segment = Math.min(5, Math.floor(rawSegment));
-      const localProgress = rawSegment - segment;
-      const x = segment % 2 === 0 ? 48 + localProgress * 664 : 712 - localProgress * 664;
-      const y = 45 + segment * 58 + Math.sin(localProgress * Math.PI) * 12;
-      return { x, y };
+      return { x: 48 + progress * 664, y: 190 + Math.sin(progress * Math.PI) * 18 };
     }
     if (currentLevel === 2) {
       return { x: 380 + Math.sin(t) * 280, y: 190 + Math.sin(t * 2) * 125 };
     }
     if (currentLevel === 3) {
-      const radius = 24 + (1 - progress) * 230;
-      return { x: 380 + Math.cos(t * 2.5) * radius, y: 190 + Math.sin(t * 2.5) * radius * 0.6 };
+      return {
+        x: 380 + Math.sin(progress * Math.PI * 6) * 300,
+        y: 45 + progress * 290,
+      };
     }
     if (currentLevel === 4) {
-      return { x: 40 + progress * 680, y: 190 + Math.sin(t * 1.4 + Math.sin(t * 3) * 0.8) * 125 };
+      const radius = 28 + (1 - progress) * 245;
+      return { x: 380 + Math.cos(t) * radius, y: 190 + Math.sin(t) * radius * 0.62 };
     }
     return {
       x: 380 + Math.sin(t * 1.7) * (285 - Math.sin(t * 2.3) * 65),
@@ -328,7 +327,7 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
   return (
     <div className="space-y-4 rounded-xl bg-slate-950 p-4 text-center">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-white">
-        <span>Tek tur · Süre {timeLeft} sn</span>
+        <span>Seviye {level} · {routeName} · Tek tur · Süre {timeLeft} sn</span>
         <span className={inside ? "text-emerald-300" : "text-rose-300"}>{inside ? "Hedef kilitlendi" : "Hedefi yakala"}</span>
       </div>
       <canvas ref={canvasRef} className="mx-auto aspect-[2/1] w-full max-w-3xl touch-none rounded-xl border border-cyan-900 shadow-2xl" onPointerMove={updatePointer} onPointerDown={(event) => { updatePointer(event); void audioRef.current?.resume(); }} onPointerLeave={() => { pointerRef.current.active = false; setInside(false); }} aria-label="Fare imleciyle enerji topunu takip etme alanı" />
