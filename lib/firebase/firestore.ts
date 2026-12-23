@@ -873,6 +873,11 @@ export async function getChallengeRoomByCode(code: string): Promise<ChallengeRoo
   return item ? ({ id: item.id, ...item.data() } as ChallengeRoom) : null;
 }
 
+export async function getChallengeRoomById(roomId: string): Promise<ChallengeRoom | null> {
+  const snapshot = await getDoc(doc(db, "challengeRooms", roomId));
+  return snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() } as ChallengeRoom) : null;
+}
+
 export async function updateChallengeRoom(
   roomId: string,
   changes: Partial<Pick<ChallengeRoom, "status" | "startedAt" | "finishedAt">>,

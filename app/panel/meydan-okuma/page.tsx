@@ -11,6 +11,7 @@ import {
   createChallengeRoom,
   getChallengeParticipants,
   getChallengeResults,
+  getChallengeRoomById,
   getChallengeRoomByCode,
   joinChallengeRoom,
   saveChallengeResult,
@@ -75,11 +76,15 @@ export default function ChallengePage() {
     let active = true;
     const refresh = async () => {
       try {
-        const [nextParticipants, nextResults] = await Promise.all([
+        const [latestRoom, nextParticipants, nextResults] = await Promise.all([
+          getChallengeRoomById(room.id),
           getChallengeParticipants(room.id),
           getChallengeResults(room.id),
         ]);
         if (active) {
+          if (latestRoom && (latestRoom.status !== room.status || latestRoom.startedAt !== room.startedAt)) {
+            setRoom(latestRoom);
+          }
           setParticipants(nextParticipants);
           setResults(nextResults);
         }
