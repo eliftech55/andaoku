@@ -216,6 +216,9 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref }: Exerc
   const [mazePath, setMazePath] = useState<{ x: number; y: number }[]>([]);
   const [mazeStep, setMazeStep] = useState(0);
   const [schulteExpected, setSchulteExpected] = useState("A");
+  const [trackingPath, setTrackingPath] = useState<{ x: number; y: number }[]>([]);
+  const [drawingPoints, setDrawingPoints] = useState<{ x: number; y: number }[]>([]);
+  const [isDrawing, setIsDrawing] = useState(false);
   const [flashIndex, setFlashIndex] = useState(0);
   const [flashStage, setFlashStage] = useState<"show" | "choose">("show");
   const [flashCountdown, setFlashCountdown] = useState(0);
@@ -242,6 +245,19 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref }: Exerc
   const matchingMatchesRef = useRef(0);
   const matchingMovesRef = useRef(0);
   const completed = useRef(false);
+  const drawingPointsRef = useRef<{ x: number; y: number }[]>([]);
+
+  const createTrackingPath = () => {
+    const level = Math.min(5, Math.max(1, activity.level || 1));
+    const pointCount = 14 + level * 3;
+    return Array.from({ length: pointCount }, (_, index) => {
+      const progress = index / (pointCount - 1);
+      return {
+        x: 24 + progress * 312,
+        y: 90 + Math.sin(progress * Math.PI * (1.5 + level * 0.12)) * (18 + level * 5) + Math.sin(progress * Math.PI * 4) * (level * 2),
+      };
+    });
+  };
 
   const finish = (correct: number, wrong: number, total: number) => {
     if (completed.current) return;
@@ -320,6 +336,10 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref }: Exerc
     setMazePath([]);
     setMazeStep(0);
     setSchulteExpected("A");
+    setTrackingPath(kind === "point_tracking" ? createTrackingPath() : []);
+    drawingPointsRef.current = [];
+    setDrawingPoints([]);
+    setIsDrawing(false);
     setTimeLeft(durationLimit);
     setSaccadeTimeLeftMs(saccadeTargetLimitMs);
     startedAt.current = Date.now();
@@ -764,6 +784,47 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref }: Exerc
     setFlashIndex(next);
   };
 
+  const getTrackingPoint = (event: React.PointerEvent<SVGSVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * 360,
+      y: ((event.clientY - rect.top) / rect.height) * 180,
+    };
+  };
+
+  const handleTrackingPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
+    if (phase !== "playing" || kind !== "point_tracking") return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const point = getTrackingPoint(event);
+    drawingPointsRef.current = [point];
+    setDrawingPoints([point]);
+    setIsDrawing(true);
+  };
+
+  const handleTrackingPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
+    if (!isDrawing || phase !== "playing" || kind !== "point_tracking") return;
+    const point = getTrackingPoint(event);
+    const previous = drawingPointsRef.current[drawingPointsRef.current.length - 1];
+    if (previous && Math.hypot(point.x - previous.x, point.y - previous.y) < 2) return;
+    const next = [...drawingPointsRef.current, point];
+    drawingPointsRef.current = next;
+    setDrawingPoints(next);
+  };
+
+  const handleTrackingPointerUp = (event: React.PointerEvent<SVGSVGElement>) => {
+    if (!isDrawing || kind !== "point_tracking") return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    setIsDrawing(false);
+    const points = drawingPointsRef.current;
+    const matchedRatio = points.length > 4
+      ? points.filter((point) => Math.min(...trackingPath.map((target) => Math.hypot(point.x - target.x, point.y - target.y))) <= 22).length / points.length
+      : 0;
+    completeRound(points.length > 8 && matchedRatio >= 0.68);
+    drawingPointsRef.current = [];
+    setDrawingPoints([]);
+    if (flashIndex + 1 < EXERCISE_ROUND_COUNT) setTrackingPath(createTrackingPath());
+  };
+
   const completeRound = (correct: boolean, total = EXERCISE_ROUND_COUNT) => {
     if (correct) {
       correctRef.current += 1;
@@ -1147,8 +1208,10 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref }: Exerc
     setWordMemoryInputs(Array(wordMemoryRounds[next]?.words.length ?? expected.length).fill(""));
   };
 
-  const title = activity.title;
-  const instructions = kind === "eye_saccade"
+  const title = kind === "point_tracking" ? "Çizgi Takibi" : activity.title;
+  const instructions = kind === "point_tracking"
+    ? "Fareyi basılı tutarak soluk renkli çizginin üzerinden ilerleyin. Çizgiyi belirlenen süre dolmadan tamamlamaya çalışın."
+    : kind === "eye_saccade"
     ? `3×3 alanda sarı noktaya tıklayın. Her hedef için ${Math.round(saccadeTargetLimitMs / 100) / 10} saniyeniz var; süre dolarsa hata sayılır ve sıradaki hedefe geçilir.`
     : activity.instructions;
   const progressCount = kind === "eye_saccade" ? sequenceIndex : FLASH_LIKE_KINDS.includes(kind) ? correctAnswers : selectedCells.length;
@@ -1182,7 +1245,7 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref }: Exerc
         {phase === "idle" && (
           <div className="rounded-2xl border border-sage-200 bg-ivory-warm p-8 text-center">
             <p className="mb-5 text-sm text-charcoal-muted">
-              Beş seviyeli ilerleme sisteminde sonraki seviye, bu seviyeden en az %70 puan aldığınızda açılır.
+              Beş seviyeli ilerleme sisteminde sonraki seviye, bu seviyeden en az %75 puan aldığınızda açılır.
             </p>
             <Button variant="amber" size="lg" onClick={begin}><Play className="mr-2 h-4 w-4" />Egzersizi başlat</Button>
           </div>
@@ -1323,7 +1386,7 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref }: Exerc
         {phase === "playing" && kind === "eye_saccade" && (
           <div className="space-y-3">
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-              <p className="font-semibold">Nasıl yapılır?</p>
+              <p className="font-semibold">Soluk çizgiyi fareyle takip edin</p>
               <ol className="mt-1 list-inside list-decimal space-y-1">
                 <li>3×3 alanda sarı noktayı bulun.</li>
                 <li>Sarı noktaya tıklayın; beyaz noktalara tıklamayın.</li>
@@ -1374,33 +1437,23 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref }: Exerc
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
               <p className="font-semibold">Nasıl yapılır?</p>
               <p className="mt-1">
-                Merkezdeki hareketli noktayı yalnızca gözlerinizle takip edin. Nokta yön değiştirdiğinde
-                bakışınızı yumuşak biçimde yeni yöne taşıyın. Başınızı sabit tutun.
+                Fare tuşuna basın, soluk çizginin üzerinden ilerleyin ve tuşu bıraktığınızda tur tamamlanır.
               </p>
             </div>
-            <svg viewBox="0 0 360 180" className="mx-auto h-52 w-full max-w-lg" role="img" aria-label="Yön değiştirerek hareket eden nokta">
+            <svg viewBox="0 0 360 180" className="mx-auto h-52 w-full max-w-lg touch-none cursor-crosshair rounded-xl border border-sage-200 bg-white" role="img" aria-label="Fareyle takip edilecek soluk çizgi" onPointerDown={handleTrackingPointerDown} onPointerMove={handleTrackingPointerMove} onPointerUp={handleTrackingPointerUp} onPointerCancel={handleTrackingPointerUp}>
               <path
-                d="M40 90 C40 35 120 35 180 90 C240 145 320 145 320 90 C320 35 240 35 180 90 C120 145 40 145 40 90"
+                d={trackingPath.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ")}
                 fill="none"
-                stroke="currentColor"
-                strokeWidth="6"
-                strokeDasharray="8 8"
-                className="text-brand-300"
+                stroke="#bfd3cb"
+                strokeWidth="9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               />
-              <circle r="11" fill="currentColor" className="text-amber-500">
-                <animateMotion
-                  dur="3s"
-                  repeatCount="indefinite"
-                  path="M40 90 C40 35 120 35 180 90 C240 145 320 145 320 90 C320 35 240 35 180 90 C120 145 40 145 40 90"
-                />
-              </circle>
+              {drawingPoints.length > 1 && <polyline points={drawingPoints.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke="#d99a32" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
             </svg>
             <p className="text-sm text-charcoal-muted">
-              Noktanın yön değişimlerine odaklanın. Hazır olduğunuzda turu tamamlayın.
+              Soluk çizgiden ne kadar az saparsanız puanınız o kadar yüksek olur. Süre: {timeLeft} saniye.
             </p>
-            <Button type="button" variant="primary" onClick={handleTrackingRoundComplete}>
-              Turu tamamladım
-            </Button>
           </div>
         )}
 
@@ -1746,7 +1799,7 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref }: Exerc
               <p className="text-sm font-semibold text-emerald-700">
                 {savePending ? "Başarılı puanınız kaydediliyor..." : saveError ? "Puanınız başarılı; sonraki seviye için kaydın tamamlanması gerekir." : "Başarılı! Sonraki seviye açıldı."}
               </p>
-            ) : <p className="text-sm font-semibold text-amber-800">Sonraki seviyeyi açmak için %70’e ulaşın.</p>}
+            ) : <p className="text-sm font-semibold text-amber-800">Sonraki seviyeyi açmak için %75’e ulaşın.</p>}
             {saveError && <p role="alert" className="text-sm text-red-800">{saveError}</p>}
             {!savePending && !saveError && nextActivityHref && (
               <Link href={nextActivityHref}>

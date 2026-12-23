@@ -39,9 +39,9 @@ const EXERCISES: Record<
     targetSymbol: "",
   },
   point_tracking: {
-    title: "Schulte Tablosu",
-    description: "Türk alfabesindeki harfleri sırayla bularak görsel tarama ve odaklanma çalışması.",
-    instructions: "Tablodaki Türkçe harfleri Türk alfabesi sırasına göre (A, B, C, Ç, D, ...) süre bitmeden seçin.",
+    title: "Çizgi Takibi",
+    description: "Belirlenen süre içinde fareyle soluk renkli çizgiyi takip ederek çizme çalışması.",
+    instructions: "Fareyi basılı tutarak soluk renkli çizginin üzerinden ilerleyin ve çizgiyi süre dolmadan tamamlayın.",
     targetSymbol: "",
   },
   infinity_tracking: {
