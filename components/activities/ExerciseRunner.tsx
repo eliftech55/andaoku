@@ -142,6 +142,203 @@ const MEMORY_PALACE_LEVELS = [
 ] as const;
 const TURKISH_ALPHABET = ["A", "B", "C", "Ç", "D", "E", "F", "G", "Ğ", "H", "I", "İ", "J", "K", "L", "M", "N", "O", "Ö", "P", "R", "S", "Ş", "T", "U", "Ü", "V", "Y", "Z"];
 
+interface CursorTrackingGameProps {
+  level: number;
+  durationSeconds: number;
+  onComplete: (result: ExerciseResult) => void;
+}
+
+function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTrackingGameProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const animationRef = useRef<number | null>(null);
+  const audioRef = useRef<AudioContext | null>(null);
+  const pointerRef = useRef({ x: -1000, y: -1000, active: false });
+  const [round, setRound] = useState(1);
+  const [timeLeft, setTimeLeft] = useState(durationSeconds);
+  const [inside, setInside] = useState(false);
+  const [roundScores, setRoundScores] = useState<number[]>([]);
+
+  const beep = (frequency = 180) => {
+    const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const context = audioRef.current || new AudioContextClass();
+    audioRef.current = context;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.frequency.value = frequency;
+    oscillator.type = "sine";
+    gain.gain.setValueAtTime(0.035, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.09);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.1);
+  };
+
+  const routePoint = (progress: number, currentLevel: number) => {
+    const t = progress * Math.PI * 2;
+    if (currentLevel === 1) {
+      const x = 48 + progress * 664;
+      const y = 65 + (Math.floor(progress * 8) % 2 ? 250 : 0) + Math.sin(progress * Math.PI * 8) * 28;
+      return { x, y };
+    }
+    if (currentLevel === 2) {
+      return { x: 380 + Math.sin(t) * 280, y: 190 + Math.sin(t * 2) * 125 };
+    }
+    if (currentLevel === 3) {
+      const radius = 24 + (1 - progress) * 230;
+      return { x: 380 + Math.cos(t * 2.5) * radius, y: 190 + Math.sin(t * 2.5) * radius * 0.6 };
+    }
+    if (currentLevel === 4) {
+      return { x: 40 + progress * 680, y: 190 + Math.sin(t * 1.4 + Math.sin(t * 3) * 0.8) * 125 };
+    }
+    return {
+      x: 380 + Math.sin(t * 1.7) * (285 - Math.sin(t * 2.3) * 65),
+      y: 190 + Math.cos(t * 2.6) * (130 + Math.sin(t * 1.1) * 50),
+    };
+  };
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const width = 760;
+    const height = 380;
+    const deviceScale = window.devicePixelRatio || 1;
+    canvas.width = width * deviceScale;
+    canvas.height = height * deviceScale;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.scale(deviceScale, deviceScale);
+
+    const startedAt = performance.now();
+    let lastTime = startedAt;
+    let insideSeconds = 0;
+    let warningAt = 0;
+    let previousInside = false;
+    const targetRadius = Math.max(15, 27 - level * 2.2);
+
+    const drawRoute = (now: number) => {
+      const points = Array.from({ length: 100 }, (_, index) => routePoint(index / 99, level));
+      context.beginPath();
+      points.forEach((point, index) => index === 0 ? context.moveTo(point.x, point.y) : context.lineTo(point.x, point.y));
+      context.strokeStyle = level >= 3 ? "rgba(116, 238, 213, 0.3)" : "rgba(148, 214, 198, 0.4)";
+      context.lineWidth = 3;
+      context.setLineDash([7, 10]);
+      context.stroke();
+      context.setLineDash([]);
+      if (level === 5) {
+        for (let index = 0; index < 22; index += 1) {
+          const x = (index * 137 + now * 0.04) % width;
+          const y = 28 + ((index * 83) % 320);
+          context.fillStyle = `rgba(250, 190, 75, ${0.15 + Math.abs(Math.sin(now / 180 + index)) * 0.3})`;
+          context.beginPath();
+          context.arc(x, y, index % 3 === 0 ? 3 : 2, 0, Math.PI * 2);
+          context.fill();
+        }
+      }
+    };
+
+    const animate = (now: number) => {
+      const delta = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const elapsed = (now - startedAt) / 1000;
+      const progress = (elapsed / durationSeconds) % 1;
+      const target = routePoint(progress, level);
+      const pointer = pointerRef.current;
+      const distance = Math.hypot(pointer.x - target.x, pointer.y - target.y);
+      const isInside = pointer.active && distance <= targetRadius;
+      if (isInside) insideSeconds += delta;
+      if (pointer.active && previousInside && !isInside && now - warningAt > 450) {
+        beep();
+        warningAt = now;
+      }
+      previousInside = isInside;
+      setInside(isInside);
+      setTimeLeft(Math.max(0, durationSeconds - Math.floor(elapsed)));
+
+      context.clearRect(0, 0, width, height);
+      const background = context.createLinearGradient(0, 0, width, height);
+      background.addColorStop(0, "#102d35");
+      background.addColorStop(1, level === 5 ? "#251b35" : "#173d45");
+      context.fillStyle = background;
+      context.fillRect(0, 0, width, height);
+      drawRoute(now);
+
+      const ghost = level === 5 && Math.sin(now / 260) > 0.78;
+      if (!ghost) {
+        context.save();
+        context.translate(target.x, target.y);
+        context.shadowBlur = isInside ? 38 : 20;
+        context.shadowColor = isInside ? "#5dffb0" : "#ff4d61";
+        context.fillStyle = isInside ? "#5dffb0" : "#ff4d61";
+        context.beginPath();
+        context.arc(0, 0, targetRadius, 0, Math.PI * 2);
+        context.fill();
+        context.shadowBlur = 0;
+        if (isInside) {
+          context.strokeStyle = "rgba(122, 255, 190, 0.7)";
+          context.lineWidth = 3;
+          context.beginPath();
+          context.arc(0, 0, targetRadius + 10 + Math.sin(now / 90) * 3, 0, Math.PI * 2);
+          context.stroke();
+          context.strokeStyle = "rgba(122, 255, 190, 0.35)";
+          context.beginPath();
+          context.arc(0, 0, targetRadius + 20 + Math.sin(now / 120) * 4, 0, Math.PI * 2);
+          context.stroke();
+        } else {
+          context.strokeStyle = "rgba(255, 100, 110, 0.6)";
+          context.lineWidth = 2;
+          context.stroke();
+        }
+        context.restore();
+      }
+
+      if (elapsed >= durationSeconds) {
+        const score = Math.round((insideSeconds / durationSeconds) * 100);
+        const nextScores = [...roundScores, Math.min(100, score)];
+        setRoundScores(nextScores);
+        if (round >= 5) {
+          onComplete({
+            score: Math.round(nextScores.reduce((total, value) => total + value, 0) / nextScores.length),
+            correctCount: nextScores.filter((value) => value >= 75).length,
+            totalCount: 5,
+            durationSeconds: Math.max(1, Math.round((now - startedAt) / 1000)),
+          });
+          return;
+        }
+        setRound((current) => current + 1);
+        setRoundScores(nextScores);
+        return;
+      }
+      animationRef.current = requestAnimationFrame(animate);
+    };
+    animationRef.current = requestAnimationFrame(animate);
+    return () => {
+      if (animationRef.current) cancelAnimationFrame(animationRef.current);
+      if (audioRef.current) void audioRef.current.close();
+    };
+  }, [durationSeconds, level, onComplete, round, roundScores]);
+
+  const updatePointer = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    pointerRef.current = {
+      x: ((event.clientX - rect.left) / rect.width) * 760,
+      y: ((event.clientY - rect.top) / rect.height) * 380,
+      active: true,
+    };
+  };
+
+  return (
+    <div className="space-y-4 rounded-xl bg-slate-950 p-4 text-center">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-white">
+        <span>Tur {round}/5 · Süre {timeLeft} sn</span>
+        <span className={inside ? "text-emerald-300" : "text-rose-300"}>{inside ? "Hedef kilitlendi" : "Hedefi yakala"}</span>
+      </div>
+      <canvas ref={canvasRef} className="mx-auto aspect-[2/1] w-full max-w-3xl touch-none rounded-xl border border-cyan-900 shadow-2xl" onPointerMove={updatePointer} onPointerDown={(event) => { updatePointer(event); void audioRef.current?.resume(); }} onPointerLeave={() => { pointerRef.current.active = false; setInside(false); }} aria-label="Fare imleciyle enerji topunu takip etme alanı" />
+      <p className="text-xs text-slate-300">Fare imlecini parlak enerji topunun içinde tutun. Yeşil halka hedefi kilitlediğinizi gösterir.</p>
+    </div>
+  );
+}
+
 export function ExerciseRunner({ activity, onComplete, nextActivityHref, showProgressionHint = true }: ExerciseRunnerProps) {
   const kind = activity.type as ExerciseKind;
   const targetSymbol = activity.contentConfig.targetSymbol || (kind === "target_scan" ? "A" : "●");
@@ -260,11 +457,11 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref, showPro
     });
   };
 
-  const finish = (correct: number, wrong: number, total: number) => {
+  const finish = (correct: number, wrong: number, total: number, scoreOverride?: number) => {
     if (completed.current) return;
     completed.current = true;
     setPhase("finished");
-    const score = kind === "matching_cards"
+    const score = typeof scoreOverride === "number" ? scoreOverride : kind === "matching_cards"
       ? matchingMovesRef.current > 0
         ? Math.min(100, Math.round((matchingMatchesRef.current / matchingMovesRef.current) * 200))
         : 0
@@ -682,7 +879,7 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref, showPro
   }, [kind, phase, sequenceMemoryRound, sequenceMemoryStage]);
 
   useEffect(() => {
-    if (phase !== "playing" || timeLeft <= 0) return;
+    if (phase !== "playing" || timeLeft <= 0 || kind === "point_tracking") return;
     const timer = window.setTimeout(() => {
       if (timeLeft === 1) {
         finish(correctRef.current, wrongRef.current, totalRef.current);
@@ -1243,11 +1440,9 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref, showPro
         <p className="text-sm text-charcoal-muted">{instructions}</p>
       </CardHeader>
       <CardContent className="space-y-5">
-        {phase === "idle" && showProgressionHint && (
+        {phase === "idle" && (
           <div className="rounded-2xl border border-sage-200 bg-ivory-warm p-8 text-center">
-            <p className="mb-5 text-sm text-charcoal-muted">
-              Beş seviyeli ilerleme sisteminde sonraki seviye, bu seviyeden en az %75 puan aldığınızda açılır.
-            </p>
+            {showProgressionHint && <p className="mb-5 text-sm text-charcoal-muted">Beş seviyeli ilerleme sisteminde sonraki seviye, bu seviyeden en az %75 puan aldığınızda açılır.</p>}
             <Button variant="amber" size="lg" onClick={begin}><Play className="mr-2 h-4 w-4" />Egzersizi başlat</Button>
           </div>
         )}
@@ -1434,6 +1629,14 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref, showPro
         )}
 
         {phase === "playing" && kind === "point_tracking" && (
+          <CursorTrackingGame
+            level={activity.level || 1}
+            durationSeconds={durationLimit}
+            onComplete={(result) => finish(result.correctCount, result.totalCount - result.correctCount, result.totalCount, result.score)}
+          />
+        )}
+
+        {false && phase === "playing" && kind === "point_tracking" && (
           <div className="space-y-4 rounded-xl bg-ivory-warm p-6 text-center">
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
               <p className="font-semibold">Nasıl yapılır?</p>
