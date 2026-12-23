@@ -179,7 +179,7 @@ export default function RunExercisePage() {
         <Card><CardContent className="space-y-3 p-6">
           <Lock className="h-7 w-7 text-amber-700" />
           <h1 className="text-xl font-bold font-serif">Önceki seviye tamamlanmalı</h1>
-          <p className="text-sm text-charcoal-muted">Bu seviyeyi açmak için Seviye {previousLevel} egzersizinden en az %70 alın. Şu anki en iyi puan: %{previousBest}.</p>
+          <p className="text-sm text-charcoal-muted">Bu seviyeyi açmak için Seviye {previousLevel} egzersizinden en az %75 alın. Şu anki en iyi puan: %{previousBest}.</p>
           <Link href="/panel/egzersizler"><Button variant="amber">Egzersiz seviyelerine dön</Button></Link>
         </CardContent></Card>
       </div>

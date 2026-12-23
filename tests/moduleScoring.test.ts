@@ -78,9 +78,9 @@ describe("exercise level unlocking", () => {
     expect(isExerciseLevelUnlocked(1)).toBe(true);
   });
 
-  it("unlocks the next level only after a previous best score of at least 70", () => {
-    expect(isExerciseLevelUnlocked(2, 69)).toBe(false);
-    expect(isExerciseLevelUnlocked(2, 70)).toBe(true);
+  it("unlocks the next level only after a previous best score of at least 75", () => {
+    expect(isExerciseLevelUnlocked(2, 74)).toBe(false);
+    expect(isExerciseLevelUnlocked(2, 75)).toBe(true);
   });
 });
 

@@ -52,7 +52,7 @@ export function calculateModuleScore({
 }
 
 export function isExerciseLevelUnlocked(level: number, previousLevelBestScore = 0): boolean {
-  return level <= 1 || previousLevelBestScore >= 70;
+  return level <= 1 || previousLevelBestScore >= 75;
 }
 
 export function getAssignedModules<T extends Pick<LearningModule, "id">>(

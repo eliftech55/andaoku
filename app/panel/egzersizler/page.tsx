@@ -127,7 +127,7 @@ export default function StudentExercisesPage() {
       <header className="space-y-2 border-b border-sage-200 pb-4">
         <Badge variant="amber">Kişisel Egzersiz Alanı</Badge>
         <h1 className="text-3xl font-extrabold font-serif text-charcoal">Göz ve Okuma Egzersizleri</h1>
-        <p className="text-sm text-charcoal-muted">Her egzersiz türü kolaydan zora beş seviyelidir. Yeni seviye, önceki seviyeden en az %70 alınca açılır. Denemeleriniz ve en iyi puanınız kaydedilir.</p>
+        <p className="text-sm text-charcoal-muted">Her egzersiz türü kolaydan zora beş seviyelidir. Yeni seviye, önceki seviyeden en az %75 alınca açılır. Denemeleriniz ve en iyi puanınız kaydedilir.</p>
       </header>
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">{error}</p>}
       {modules.length === 0 && !error && <Card><CardContent className="p-6 text-sm text-charcoal-muted">Öğretmeniniz henüz modül atamadı.</CardContent></Card>}
@@ -211,7 +211,7 @@ export default function StudentExercisesPage() {
                                 <span className="text-xs text-charcoal-muted">
                                   {latest ? `En iyi %${score}` : "Henüz denenmedi"}
                                 </span>
-                                {score >= 70 && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+                                  {score >= 75 && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
                               </span>
                             </Link>
                           );
