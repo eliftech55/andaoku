@@ -153,11 +153,9 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
   const animationRef = useRef<number | null>(null);
   const audioRef = useRef<AudioContext | null>(null);
   const pointerRef = useRef({ x: -1000, y: -1000, active: false });
-  const [round, setRound] = useState(1);
   const [timeLeft, setTimeLeft] = useState(durationSeconds);
   const [inside, setInside] = useState(false);
-  const roundRef = useRef(1);
-  const scoresRef = useRef<number[]>([]);
+  const [trackingPercent, setTrackingPercent] = useState(0);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
@@ -180,8 +178,11 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
   const routePoint = (progress: number, currentLevel: number) => {
     const t = progress * Math.PI * 2;
     if (currentLevel === 1) {
-      const x = 48 + progress * 664;
-      const y = 65 + (Math.floor(progress * 8) % 2 ? 250 : 0) + Math.sin(progress * Math.PI * 8) * 28;
+      const rawSegment = progress * 6;
+      const segment = Math.min(5, Math.floor(rawSegment));
+      const localProgress = rawSegment - segment;
+      const x = segment % 2 === 0 ? 48 + localProgress * 664 : 712 - localProgress * 664;
+      const y = 45 + segment * 58 + Math.sin(localProgress * Math.PI) * 12;
       return { x, y };
     }
     if (currentLevel === 2) {
@@ -257,6 +258,7 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
       previousInside = isInside;
       setInside(isInside);
       setTimeLeft(Math.max(0, durationSeconds - Math.floor(elapsed)));
+      setTrackingPercent(Math.min(100, Math.round((insideSeconds / Math.max(elapsed, 0.1)) * 100)));
 
       context.clearRect(0, 0, width, height);
       const background = context.createLinearGradient(0, 0, width, height);
@@ -297,25 +299,12 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
 
       if (elapsed >= durationSeconds) {
         const score = Math.round((insideSeconds / durationSeconds) * 100);
-        const nextScores = [...scoresRef.current, Math.min(100, score)];
-        scoresRef.current = nextScores;
-        if (roundRef.current >= 5) {
-          onCompleteRef.current({
-            score: Math.round(nextScores.reduce((total, value) => total + value, 0) / nextScores.length),
-            correctCount: nextScores.filter((value) => value >= 75).length,
-            totalCount: 5,
-            durationSeconds: Math.max(1, Math.round((now - startedAt) / 1000)),
-          });
-          return;
-        }
-        roundRef.current += 1;
-        setRound(roundRef.current);
-        startedAt = now;
-        lastTime = now;
-        insideSeconds = 0;
-        previousInside = false;
-        setTimeLeft(durationSeconds);
-        animationRef.current = requestAnimationFrame(animate);
+        onCompleteRef.current({
+          score: Math.min(100, score),
+          correctCount: score >= 75 ? 1 : 0,
+          totalCount: 1,
+          durationSeconds: Math.max(1, Math.round((now - startedAt) / 1000)),
+        });
         return;
       }
       animationRef.current = requestAnimationFrame(animate);
@@ -339,11 +328,11 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
   return (
     <div className="space-y-4 rounded-xl bg-slate-950 p-4 text-center">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-white">
-        <span>Tur {round}/5 · Süre {timeLeft} sn</span>
+        <span>Tek tur · Süre {timeLeft} sn</span>
         <span className={inside ? "text-emerald-300" : "text-rose-300"}>{inside ? "Hedef kilitlendi" : "Hedefi yakala"}</span>
       </div>
       <canvas ref={canvasRef} className="mx-auto aspect-[2/1] w-full max-w-3xl touch-none rounded-xl border border-cyan-900 shadow-2xl" onPointerMove={updatePointer} onPointerDown={(event) => { updatePointer(event); void audioRef.current?.resume(); }} onPointerLeave={() => { pointerRef.current.active = false; setInside(false); }} aria-label="Fare imleciyle enerji topunu takip etme alanı" />
-      <p className="text-xs text-slate-300">Fare imlecini parlak enerji topunun içinde tutun. Yeşil halka hedefi kilitlediğinizi gösterir.</p>
+      <p className="text-xs text-slate-300">Fare imlecini parlak enerji topunun içinde tutun. Takip yüzdesi: <strong className="text-emerald-300">%{trackingPercent}</strong></p>
     </div>
   );
 }
@@ -358,7 +347,9 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref, showPro
   );
   const schulteGridSize = Math.min(6, Math.max(3, activity.level || 1) + 2);
   const levelIndex = Math.min(5, Math.max(1, activity.level || 1)) - 1;
-  const durationLimit = kind === "matching_cards"
+  const durationLimit = kind === "point_tracking"
+    ? 15
+    : kind === "matching_cards"
     ? 75
     : kind === "word_memory"
       ? WORD_MEMORY_TIME_LIMITS[levelIndex]
@@ -1431,7 +1422,7 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref, showPro
     : FLASH_LIKE_KINDS.includes(kind)
       ? Math.min(flashIndex + 1, EXERCISE_ROUND_COUNT)
       : Math.min(selectedCells.length + 1, EXERCISE_ROUND_COUNT);
-  const totalRounds = EXERCISE_ROUND_COUNT;
+  const totalRounds = kind === "point_tracking" ? 1 : EXERCISE_ROUND_COUNT;
 
   return (
     <Card className="mx-auto max-w-2xl border-sage-200">
