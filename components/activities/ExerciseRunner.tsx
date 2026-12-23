@@ -156,7 +156,10 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
   const [round, setRound] = useState(1);
   const [timeLeft, setTimeLeft] = useState(durationSeconds);
   const [inside, setInside] = useState(false);
-  const [roundScores, setRoundScores] = useState<number[]>([]);
+  const roundRef = useRef(1);
+  const scoresRef = useRef<number[]>([]);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   const beep = (frequency = 180) => {
     const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -209,7 +212,7 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
     if (!context) return;
     context.scale(deviceScale, deviceScale);
 
-    const startedAt = performance.now();
+    let startedAt = performance.now();
     let lastTime = startedAt;
     let insideSeconds = 0;
     let warningAt = 0;
@@ -294,10 +297,10 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
 
       if (elapsed >= durationSeconds) {
         const score = Math.round((insideSeconds / durationSeconds) * 100);
-        const nextScores = [...roundScores, Math.min(100, score)];
-        setRoundScores(nextScores);
-        if (round >= 5) {
-          onComplete({
+        const nextScores = [...scoresRef.current, Math.min(100, score)];
+        scoresRef.current = nextScores;
+        if (roundRef.current >= 5) {
+          onCompleteRef.current({
             score: Math.round(nextScores.reduce((total, value) => total + value, 0) / nextScores.length),
             correctCount: nextScores.filter((value) => value >= 75).length,
             totalCount: 5,
@@ -305,8 +308,14 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
           });
           return;
         }
-        setRound((current) => current + 1);
-        setRoundScores(nextScores);
+        roundRef.current += 1;
+        setRound(roundRef.current);
+        startedAt = now;
+        lastTime = now;
+        insideSeconds = 0;
+        previousInside = false;
+        setTimeLeft(durationSeconds);
+        animationRef.current = requestAnimationFrame(animate);
         return;
       }
       animationRef.current = requestAnimationFrame(animate);
@@ -316,7 +325,7 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
       if (audioRef.current) void audioRef.current.close();
     };
-  }, [durationSeconds, level, onComplete, round, roundScores]);
+  }, [durationSeconds, level]);
 
   const updatePointer = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
