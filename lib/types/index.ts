@@ -365,6 +365,7 @@ export interface ChallengeRoom {
   hostId: string;
   hostName: string;
   activityId: string;
+  activityIds: string[];
   activityTitle: string;
   activityKind: ExerciseKind;
   status: ChallengeRoomStatus;
@@ -390,6 +391,7 @@ export interface ChallengeResult {
   correctCount: number;
   totalCount: number;
   durationSeconds: number;
+  levelScores: number[];
   completedAt: string;
 }
 
