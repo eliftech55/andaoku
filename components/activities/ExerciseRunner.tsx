@@ -29,6 +29,7 @@ interface ExerciseRunnerProps {
   activity: Activity;
   onComplete: (result: ExerciseResult) => Promise<void>;
   nextActivityHref?: string;
+  showProgressionHint?: boolean;
 }
 
 interface FlashRound {
@@ -141,7 +142,7 @@ const MEMORY_PALACE_LEVELS = [
 ] as const;
 const TURKISH_ALPHABET = ["A", "B", "C", "Ç", "D", "E", "F", "G", "Ğ", "H", "I", "İ", "J", "K", "L", "M", "N", "O", "Ö", "P", "R", "S", "Ş", "T", "U", "Ü", "V", "Y", "Z"];
 
-export function ExerciseRunner({ activity, onComplete, nextActivityHref }: ExerciseRunnerProps) {
+export function ExerciseRunner({ activity, onComplete, nextActivityHref, showProgressionHint = true }: ExerciseRunnerProps) {
   const kind = activity.type as ExerciseKind;
   const targetSymbol = activity.contentConfig.targetSymbol || (kind === "target_scan" ? "A" : "●");
   const gridSize = Math.min(10, Math.max(3, activity.contentConfig.gridSize || 4));
@@ -1242,7 +1243,7 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref }: Exerc
         <p className="text-sm text-charcoal-muted">{instructions}</p>
       </CardHeader>
       <CardContent className="space-y-5">
-        {phase === "idle" && (
+        {phase === "idle" && showProgressionHint && (
           <div className="rounded-2xl border border-sage-200 bg-ivory-warm p-8 text-center">
             <p className="mb-5 text-sm text-charcoal-muted">
               Beş seviyeli ilerleme sisteminde sonraki seviye, bu seviyeden en az %75 puan aldığınızda açılır.
