@@ -15,11 +15,11 @@ interface EyeMovementExerciseProps {
 }
 
 const TRACKING_LEVELS = [
-  { level: 1, label: "Başlangıç", targets: 5, seconds: 60, movementMs: 1800 },
-  { level: 2, label: "Kolay", targets: 7, seconds: 55, movementMs: 1500 },
-  { level: 3, label: "Orta", targets: 9, seconds: 50, movementMs: 1200 },
-  { level: 4, label: "Zor", targets: 11, seconds: 45, movementMs: 950 },
-  { level: 5, label: "Uzman", targets: 13, seconds: 40, movementMs: 750 },
+  { level: 1, label: "Başlangıç", targets: 5, seconds: 60, movementMs: 1100, pauseMs: 1500 },
+  { level: 2, label: "Kolay", targets: 7, seconds: 55, movementMs: 1000, pauseMs: 1400 },
+  { level: 3, label: "Orta", targets: 9, seconds: 50, movementMs: 900, pauseMs: 1300 },
+  { level: 4, label: "Zor", targets: 11, seconds: 45, movementMs: 800, pauseMs: 1200 },
+  { level: 5, label: "Uzman", targets: 13, seconds: 40, movementMs: 700, pauseMs: 1100 },
 ] as const;
 
 const SACCADE_LEVELS = [
@@ -55,6 +55,7 @@ export function EyeMovementExercise({ type, onComplete }: EyeMovementExercisePro
   const [targetSide, setTargetSide] = useState<"left" | "right">("left");
   const [targetZone, setTargetZone] = useState(0);
   const [trackingTargetHit, setTrackingTargetHit] = useState(false);
+  const [trackingTransitioning, setTrackingTransitioning] = useState(false);
   const [found, setFound] = useState(0);
   const [mistakes, setMistakes] = useState(0);
   const completionReported = useRef(false);
@@ -74,14 +75,20 @@ export function EyeMovementExercise({ type, onComplete }: EyeMovementExercisePro
 
   useEffect(() => {
     if (type !== "tracking" || gameState !== "playing" || targetSequence.length < 2) return;
-    const movementTimer = window.setInterval(
-      () => {
-        setTargetIndex((index) => (index + 1) % targetSequence.length);
-        setTrackingTargetHit(false);
-      },
-      TRACKING_LEVELS[selectedLevel - 1].movementMs
-    );
-    return () => window.clearInterval(movementTimer);
+    const trackingConfig = TRACKING_LEVELS[selectedLevel - 1];
+    let movementTimer: number;
+    const moveToNextPosition = () => {
+      setTrackingTransitioning(true);
+      setTargetIndex((index) => (index + 1) % targetSequence.length);
+      setTrackingTargetHit(false);
+      movementTimer = window.setTimeout(() => {
+        setTrackingTransitioning(false);
+        movementTimer = window.setTimeout(moveToNextPosition, trackingConfig.pauseMs);
+      }, trackingConfig.movementMs);
+    };
+
+    movementTimer = window.setTimeout(moveToNextPosition, trackingConfig.pauseMs);
+    return () => window.clearTimeout(movementTimer);
   }, [gameState, selectedLevel, targetSequence.length, type]);
 
   useEffect(() => {
@@ -114,6 +121,7 @@ export function EyeMovementExercise({ type, onComplete }: EyeMovementExercisePro
     setTargetSide(randomSide());
     setTargetZone(0);
     setTrackingTargetHit(false);
+    setTrackingTransitioning(false);
     completionReported.current = false;
     setGameState("playing");
   };
@@ -145,6 +153,7 @@ export function EyeMovementExercise({ type, onComplete }: EyeMovementExercisePro
     setFound(0);
     setMistakes(0);
     setTrackingTargetHit(false);
+    setTrackingTransitioning(false);
   };
 
   return (
@@ -238,7 +247,7 @@ export function EyeMovementExercise({ type, onComplete }: EyeMovementExercisePro
                   onClick={() => handleTargetClick()}
                   className={`absolute flex h-14 w-14 items-center justify-center rounded-full text-2xl text-white shadow-lg transition-all ease-linear ${trackingTargetHit ? "bg-emerald-500 ring-4 ring-emerald-200" : "bg-amber-500"} ${POSITIONS[targetSequence[targetIndex] ?? 0]}`}
                   style={{
-                    transitionDuration: `${TRACKING_LEVELS[selectedLevel - 1].movementMs}ms`,
+                    transitionDuration: `${trackingTransitioning ? TRACKING_LEVELS[selectedLevel - 1].movementMs : 0}ms`,
                   }}
                 >
                   ●
