@@ -15,19 +15,19 @@ interface EyeMovementExerciseProps {
 }
 
 const TRACKING_LEVELS = [
-  { level: 1, label: "Başlangıç", targets: 5, seconds: 60, movementMs: 1400 },
-  { level: 2, label: "Kolay", targets: 7, seconds: 55, movementMs: 1100 },
-  { level: 3, label: "Orta", targets: 9, seconds: 50, movementMs: 800 },
-  { level: 4, label: "Zor", targets: 11, seconds: 45, movementMs: 550 },
-  { level: 5, label: "Uzman", targets: 13, seconds: 40, movementMs: 350 },
+  { level: 1, label: "Başlangıç", targets: 5, seconds: 60, movementMs: 1800 },
+  { level: 2, label: "Kolay", targets: 7, seconds: 55, movementMs: 1500 },
+  { level: 3, label: "Orta", targets: 9, seconds: 50, movementMs: 1200 },
+  { level: 4, label: "Zor", targets: 11, seconds: 45, movementMs: 950 },
+  { level: 5, label: "Uzman", targets: 13, seconds: 40, movementMs: 750 },
 ] as const;
 
 const SACCADE_LEVELS = [
-  { level: 1, label: "Başlangıç", targets: 6, seconds: 60 },
-  { level: 2, label: "Kolay", targets: 8, seconds: 55 },
-  { level: 3, label: "Orta", targets: 10, seconds: 50 },
-  { level: 4, label: "Zor", targets: 12, seconds: 45 },
-  { level: 5, label: "Uzman", targets: 14, seconds: 40 },
+  { level: 1, label: "Başlangıç", targets: 6, seconds: 60, targetZones: 2 },
+  { level: 2, label: "Kolay", targets: 8, seconds: 55, targetZones: 2 },
+  { level: 3, label: "Orta", targets: 10, seconds: 50, targetZones: 3 },
+  { level: 4, label: "Zor", targets: 12, seconds: 45, targetZones: 3 },
+  { level: 5, label: "Uzman", targets: 14, seconds: 40, targetZones: 4 },
 ] as const;
 
 const POSITIONS = [
@@ -53,6 +53,8 @@ export function EyeMovementExercise({ type, onComplete }: EyeMovementExercisePro
   const [targetIndex, setTargetIndex] = useState(0);
   const [targetSequence, setTargetSequence] = useState<number[]>([]);
   const [targetSide, setTargetSide] = useState<"left" | "right">("left");
+  const [targetZone, setTargetZone] = useState(0);
+  const [trackingTargetHit, setTrackingTargetHit] = useState(false);
   const [found, setFound] = useState(0);
   const [mistakes, setMistakes] = useState(0);
   const completionReported = useRef(false);
@@ -73,7 +75,10 @@ export function EyeMovementExercise({ type, onComplete }: EyeMovementExercisePro
   useEffect(() => {
     if (type !== "tracking" || gameState !== "playing" || targetSequence.length < 2) return;
     const movementTimer = window.setInterval(
-      () => setTargetIndex((index) => (index + 1) % targetSequence.length),
+      () => {
+        setTargetIndex((index) => (index + 1) % targetSequence.length);
+        setTrackingTargetHit(false);
+      },
       TRACKING_LEVELS[selectedLevel - 1].movementMs
     );
     return () => window.clearInterval(movementTimer);
@@ -107,12 +112,15 @@ export function EyeMovementExercise({ type, onComplete }: EyeMovementExercisePro
     }
     setTargetSequence(sequence);
     setTargetSide(randomSide());
+    setTargetZone(0);
+    setTrackingTargetHit(false);
     completionReported.current = false;
     setGameState("playing");
   };
 
   const handleTargetClick = (side?: "left" | "right") => {
     if (gameState !== "playing") return;
+    if (type === "tracking" && trackingTargetHit) return;
     if (type === "saccade" && side !== targetSide) {
       setMistakes((count) => count + 1);
       setTargetSide(randomSide());
@@ -123,9 +131,10 @@ export function EyeMovementExercise({ type, onComplete }: EyeMovementExercisePro
     setFound(nextFound);
     if (nextFound < levelConfig.targets) {
       if (type === "tracking") {
-        setTargetIndex((index) => (index + 1) % targetSequence.length);
+        setTrackingTargetHit(true);
       } else {
         setTargetSide(randomSide());
+        setTargetZone(Math.floor(Math.random() * SACCADE_LEVELS[selectedLevel - 1].targetZones));
       }
     }
   };
@@ -135,6 +144,7 @@ export function EyeMovementExercise({ type, onComplete }: EyeMovementExercisePro
     setTimeLeft(levelConfig.seconds);
     setFound(0);
     setMistakes(0);
+    setTrackingTargetHit(false);
   };
 
   return (
@@ -167,6 +177,7 @@ export function EyeMovementExercise({ type, onComplete }: EyeMovementExercisePro
                 setGameState("idle");
                 setFound(0);
                 setMistakes(0);
+                setTargetZone(0);
               }}
               className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                 selectedLevel === level.level
@@ -180,6 +191,7 @@ export function EyeMovementExercise({ type, onComplete }: EyeMovementExercisePro
         </div>
         <p className="text-xs text-charcoal-muted">
           Seviye {levelConfig.level}: {levelConfig.targets} hedef, {levelConfig.seconds} saniye
+          {type === "saccade" && `, ${SACCADE_LEVELS[selectedLevel - 1].targetZones} hedef alanı`}
         </p>
       </CardHeader>
 
@@ -224,7 +236,7 @@ export function EyeMovementExercise({ type, onComplete }: EyeMovementExercisePro
                   data-tracking-target
                   aria-label="Hareketli hedef"
                   onClick={() => handleTargetClick()}
-                  className={`absolute flex h-12 w-12 items-center justify-center rounded-full bg-amber-500 text-2xl text-white shadow-lg transition-all ease-linear ${POSITIONS[targetSequence[targetIndex] ?? 0]}`}
+                  className={`absolute flex h-14 w-14 items-center justify-center rounded-full text-2xl text-white shadow-lg transition-all ease-linear ${trackingTargetHit ? "bg-emerald-500 ring-4 ring-emerald-200" : "bg-amber-500"} ${POSITIONS[targetSequence[targetIndex] ?? 0]}`}
                   style={{
                     transitionDuration: `${TRACKING_LEVELS[selectedLevel - 1].movementMs}ms`,
                   }}
@@ -233,20 +245,27 @@ export function EyeMovementExercise({ type, onComplete }: EyeMovementExercisePro
                 </button>
               </div>
             ) : (
-              <div className="flex min-h-56 items-center justify-between gap-4 rounded-2xl border border-sage-200 bg-ivory-warm p-5">
-                {(["left", "right"] as const).map((side) => (
+              <div className={`grid min-h-56 gap-3 rounded-2xl border border-sage-200 bg-ivory-warm p-5 ${SACCADE_LEVELS[selectedLevel - 1].targetZones === 4 ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-3"}`}>
+                {Array.from({ length: SACCADE_LEVELS[selectedLevel - 1].targetZones }, (_, zone) => (
                   <button
-                    key={side}
+                    key={zone}
                     type="button"
-                    onClick={() => handleTargetClick(side)}
-                    aria-label={side === "left" ? "Sol hedef" : "Sağ hedef"}
-                    className={`flex h-32 w-32 items-center justify-center rounded-2xl border-2 text-5xl shadow-sm transition-colors sm:h-40 sm:w-40 ${
-                      side === targetSide
+                    onClick={() => {
+                      if (zone === targetZone) {
+                        handleTargetClick(targetSide);
+                      } else {
+                        setMistakes((count) => count + 1);
+                        setTargetZone(Math.floor(Math.random() * SACCADE_LEVELS[selectedLevel - 1].targetZones));
+                      }
+                    }}
+                    aria-label={`${zone + 1}. hedef alanı`}
+                    className={`flex min-h-28 items-center justify-center rounded-2xl border-2 text-5xl shadow-sm transition-colors sm:min-h-36 ${
+                      zone === targetZone
                         ? "border-amber-400 bg-amber-100 text-amber-700"
                         : "border-sage-200 bg-white text-sage-300"
                     }`}
                   >
-                    {side === targetSide ? "★" : "○"}
+                    {zone === targetZone ? "★" : "○"}
                   </button>
                 ))}
               </div>
@@ -284,6 +303,7 @@ export function EyeMovementExercise({ type, onComplete }: EyeMovementExercisePro
                     setTimeLeft(nextLevel.seconds);
                     setFound(0);
                     setMistakes(0);
+                    setTargetZone(0);
                     setGameState("idle");
                   }}
                 >
