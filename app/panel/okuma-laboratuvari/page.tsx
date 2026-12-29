@@ -20,7 +20,7 @@ import {
   fetchQuestionsForPassage,
   fetchAllModules,
 } from "@/lib/services/contentService";
-import { getUserProgressList } from "@/lib/firebase/firestore";
+import { getUserProgressList, saveAssignmentSubmission } from "@/lib/firebase/firestore";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   Activity,
@@ -234,8 +234,20 @@ function OkumaLaboratuvariContent() {
     comprehensionScore: number;
     durationSeconds: number;
   }) => {
+    const assignmentId = searchParams.get("assignmentId");
+    const currentUserId = user?.uid || profile?.uid || "";
+    if (assignmentId && currentUserId) {
+      void saveAssignmentSubmission({
+        assignmentId,
+        userId: currentUserId,
+        assignmentType: "passage",
+        score: result.comprehensionScore,
+        status: "completed",
+        completedAt: new Date().toISOString(),
+        wpm: result.wpm,
+      });
+    }
     if (requestedModuleId) {
-      const currentUserId = user?.uid || profile?.uid || "";
       setModuleProgress((current) => ({
         ...(current || {
           id: `${currentUserId}_${requestedModuleId}`,

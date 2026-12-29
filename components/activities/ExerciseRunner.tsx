@@ -50,7 +50,7 @@ interface WordMemoryRound {
 interface MemoryPalaceRound {
   rows: number;
   columns: number;
-  words: string[];
+  shapes: string[];
 }
 
 interface MatchingCard {
@@ -133,12 +133,13 @@ const WORD_MEMORY_DURATIONS = [10000, 9000, 8500, 8000, 7500];
 const WORD_MEMORY_COUNTS = [3, 3, 4, 4, 5];
 const WORD_MEMORY_TIME_LIMITS = [75, 60, 100, 75, 100];
 const EXERCISE_ROUND_COUNT = 5;
+const MEMORY_PALACE_SHAPES = ["▲", "●", "■", "◆", "⬟", "♥", "★"];
 const MEMORY_PALACE_LEVELS = [
-  { rows: 2, columns: 2, duration: 15 },
-  { rows: 2, columns: 3, duration: 15 },
-  { rows: 3, columns: 3, duration: 15 },
-  { rows: 3, columns: 3, duration: 15 },
-  { rows: 3, columns: 3, duration: 15 },
+  { duration: 75, cellCounts: [2, 3, 4, 5, 6] },
+  { duration: 75, cellCounts: [3, 4, 5, 6, 6] },
+  { duration: 60, cellCounts: [2, 3, 4, 5, 6] },
+  { duration: 60, cellCounts: [3, 4, 5, 6, 6] },
+  { duration: 60, cellCounts: [4, 5, 6, 6, 6] },
 ] as const;
 const TURKISH_ALPHABET = ["A", "B", "C", "Ç", "D", "E", "F", "G", "Ğ", "H", "I", "İ", "J", "K", "L", "M", "N", "O", "Ö", "P", "R", "S", "Ş", "T", "U", "Ü", "V", "Y", "Z"];
 
@@ -369,7 +370,10 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref, showPro
     : Math.min(3000, Math.max(200, activity.contentConfig.flashDurationMs || 1000));
   const wordMemoryDuration = WORD_MEMORY_DURATIONS[levelIndex];
   const memoryPalaceLevel = MEMORY_PALACE_LEVELS[Math.min(5, Math.max(1, activity.level || 1)) - 1];
-  const memoryPalaceRoundConfig = Array.from({ length: EXERCISE_ROUND_COUNT }, () => memoryPalaceLevel);
+  const memoryPalaceRoundConfig = memoryPalaceLevel.cellCounts.map((cellCount) => ({
+    cellCount,
+    duration: memoryPalaceLevel.duration,
+  }));
   const words = activity.contentConfig.wordList?.length
     ? activity.contentConfig.wordList
     : DISTRACTORS[kind];
@@ -606,12 +610,13 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref, showPro
         ...(words.length ? words : DISTRACTORS.memory_palace),
         "kalem", "çiçek", "köprü", "bulut", "nehir", "orman", "kitap", "yıldız", "masa",
       ]));
-      const rounds = memoryPalaceRoundConfig.map(({ rows, columns }) => {
-        const wordCount = rows * columns;
+      const rounds = memoryPalaceRoundConfig.map(({ cellCount }) => {
+        const columns = Math.min(3, Math.max(2, Math.ceil(Math.sqrt(cellCount))));
+        const rows = Math.ceil(cellCount / columns);
         return {
           rows,
           columns,
-          words: shuffled(sourceWords).slice(0, wordCount),
+          shapes: shuffled(MEMORY_PALACE_SHAPES).slice(0, cellCount),
         };
       });
       setMemoryPalaceRounds(rounds);
@@ -818,7 +823,7 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref, showPro
     }, 100);
     const finishTimer = window.setTimeout(() => {
       setFlashCountdown(0);
-      setMemoryPalacePlaced(Array(memoryPalaceRounds[flashIndex]?.words.length ?? 0).fill(null));
+      setMemoryPalacePlaced(Array(memoryPalaceRounds[flashIndex]?.shapes.length ?? 0).fill(null));
       setFlashStage("choose");
     }, duration);
     return () => {
@@ -842,7 +847,7 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref, showPro
       setFlashCountdown(Math.ceil(remaining / 1000));
       if (remaining <= 0) {
         if (kind === "memory_palace") {
-          setMemoryPalacePlaced(Array(memoryPalaceRounds[flashIndex]?.words.length ?? 0).fill(null));
+          setMemoryPalacePlaced(Array(memoryPalaceRounds[flashIndex]?.shapes.length ?? 0).fill(null));
         } else if (kind === "passage_memory") {
           setPassageMemoryPlaced(Array(passageMemoryRounds[flashIndex]?.pieces.length ?? 0).fill(null));
         } else if (kind === "digit_memory") {
@@ -1175,7 +1180,7 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref, showPro
   const handleMemoryPalaceContinue = () => {
     if (phase !== "playing" || kind !== "memory_palace" || flashStage !== "show") return;
     setFlashCountdown(0);
-    setMemoryPalacePlaced(Array(memoryPalaceRounds[flashIndex]?.words.length ?? 0).fill(null));
+    setMemoryPalacePlaced(Array(memoryPalaceRounds[flashIndex]?.shapes.length ?? 0).fill(null));
     setFlashStage("choose");
   };
 
@@ -1252,11 +1257,11 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref, showPro
 
     if (nextPlaced.every(Boolean)) {
       const correct = nextPlaced.reduce(
-        (count, word, index) => count + (word === round.words[index] ? 1 : 0),
+        (count, shape, index) => count + (shape === round.shapes[index] ? 1 : 0),
         0
       );
-      correctRef.current += correct === round.words.length ? 1 : 0;
-      wrongRef.current += correct === round.words.length ? 0 : 1;
+      correctRef.current += correct === round.shapes.length ? 1 : 0;
+      wrongRef.current += correct === round.shapes.length ? 0 : 1;
       setCorrectAnswers(correctRef.current);
       const next = flashIndex + 1;
       if (next >= memoryPalaceRounds.length) {
@@ -1698,15 +1703,15 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref, showPro
             </p>
             {flashStage === "show" ? (
               <>
-                <p className="text-sm font-semibold text-charcoal">Kelimeleri ve tabloda bulundukları yerleri hatırlayın:</p>
+                <p className="text-sm font-semibold text-charcoal">Şekilleri ve tabloda bulundukları yerleri hatırlayın:</p>
                 <div
                   className="mx-auto grid max-w-lg gap-2"
                   style={{ gridTemplateColumns: `repeat(${memoryPalaceRounds[flashIndex].columns}, minmax(0, 1fr))` }}
-                  aria-label="Hatırlanacak kelime tablosu"
+                  aria-label="Hatırlanacak şekil tablosu"
                 >
-                  {memoryPalaceRounds[flashIndex].words.map((word) => (
-                    <div key={word} className="flex min-h-16 items-center justify-center rounded-lg border border-amber-200 bg-white px-2 py-3 text-sm font-bold text-brand-900 sm:text-base">
-                      {word}
+                  {memoryPalaceRounds[flashIndex].shapes.map((shape) => (
+                    <div key={shape} className="flex min-h-16 items-center justify-center rounded-lg border border-amber-200 bg-white px-2 py-3 text-3xl font-bold text-brand-900 sm:text-4xl">
+                      {shape}
                     </div>
                   ))}
                 </div>
@@ -1719,37 +1724,40 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref, showPro
               </>
             ) : (
               <>
-                <p className="text-sm font-semibold text-charcoal">Kelimeleri doğru hücrelere sürükleyin:</p>
+                <p className="text-sm font-semibold text-charcoal">Şekilleri doğru hücrelere sürükleyin. Yerleştirdiğiniz şekle tıklarsanız başlangıç alanına döner:</p>
                 <div
                   className="mx-auto grid max-w-lg gap-2"
                   style={{ gridTemplateColumns: `repeat(${memoryPalaceRounds[flashIndex].columns}, minmax(0, 1fr))` }}
-                  aria-label="Kelimelerin bırakılacağı tablo"
+                  aria-label="Şekillerin bırakılacağı tablo"
                 >
-                  {memoryPalacePlaced.map((word, index) => (
+                  {memoryPalacePlaced.map((shape, index) => (
                     <div
                       key={index}
                       onDragOver={(event) => event.preventDefault()}
                       onDrop={() => handleMemoryPalaceDrop(index)}
-                      className="flex min-h-16 items-center justify-center rounded-lg border-2 border-dashed border-sage-300 bg-white px-2 py-3 text-sm font-bold text-brand-900"
+                      onClick={() => {
+                        if (!shape) return;
+                        setMemoryPalacePlaced((current) => current.map((item, cellIndex) => cellIndex === index ? null : item));
+                      }}
+                      className={`flex min-h-16 items-center justify-center rounded-lg border-2 border-dashed border-sage-300 bg-white px-2 py-3 text-3xl font-bold text-brand-900 ${shape ? "cursor-pointer hover:border-amber-400" : ""}`}
                     >
-                      {word || "Buraya bırakın"}
+                      {shape || "Buraya bırakın"}
                     </div>
                   ))}
                 </div>
-                <div className="flex flex-wrap justify-center gap-2" aria-label="Sürüklenecek kelimeler">
-                  {memoryPalaceRounds[flashIndex].words
-                    .filter((word) => !memoryPalacePlaced.includes(word))
-                    .sort()
-                    .map((word) => (
+                <div className="flex flex-wrap justify-center gap-2" aria-label="Sürüklenecek şekiller">
+                  {memoryPalaceRounds[flashIndex].shapes
+                    .filter((shape) => !memoryPalacePlaced.includes(shape))
+                    .map((shape) => (
                     <button
-                      key={word}
+                      key={shape}
                       type="button"
                       draggable
-                      onDragStart={() => setMemoryPalaceDragged(word)}
+                      onDragStart={() => setMemoryPalaceDragged(shape)}
                       onDragEnd={() => setMemoryPalaceDragged(null)}
-                      className="cursor-grab rounded-lg border border-brand-200 bg-white px-3 py-2 text-sm font-semibold text-brand-900 shadow-sm active:cursor-grabbing"
+                      className="cursor-grab rounded-lg border border-brand-200 bg-white px-4 py-2 text-3xl font-semibold text-brand-900 shadow-sm active:cursor-grabbing"
                     >
-                      {word}
+                      {shape}
                     </button>
                   ))}
                 </div>

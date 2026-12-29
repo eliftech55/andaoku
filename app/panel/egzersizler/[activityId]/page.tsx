@@ -8,7 +8,7 @@ import { ExerciseRunner, ExerciseResult } from "@/components/activities/Exercise
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { getAssignmentsForStudent, getUserClassMemberships, getUserExerciseAttempts, getUserProgressList, saveExerciseAttempt } from "@/lib/firebase/firestore";
+import { getAssignmentsForStudent, getUserClassMemberships, getUserExerciseAttempts, getUserProgressList, saveAssignmentSubmission, saveExerciseAttempt } from "@/lib/firebase/firestore";
 import { fetchActivities, fetchActivityById, fetchAllModules } from "@/lib/services/contentService";
 import { isExerciseLevelUnlocked, isModuleUnlocked } from "@/lib/services/moduleScoring";
 import { Activity, ExerciseAttempt, ExerciseKind, LearningModule } from "@/lib/types";
@@ -28,6 +28,7 @@ export default function RunExercisePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [assignmentId, setAssignmentId] = useState<string | null>(null);
 
   useEffect(() => {
     if (authLoading) return;
@@ -88,6 +89,11 @@ export default function RunExercisePage() {
           (assignment) => assignment.assignmentType === "exercise" &&
             assignment.activityIds?.includes(loadedActivity.id)
         );
+        const directAssignment = assignments.find(
+          (assignment) => assignment.assignmentType === "exercise" &&
+            (assignment.targetId === loadedActivity.id || assignment.activityIds?.includes(loadedActivity.id))
+        );
+        setAssignmentId(directAssignment?.id || null);
         const assignedActivityIds = assignedModule.activityIds || [];
         const currentIndex = assignedActivityIds.indexOf(loadedActivity.id);
         const bundleIndex = bundleAssignment?.activityIds?.indexOf(loadedActivity.id) ?? -1;
@@ -134,6 +140,16 @@ export default function RunExercisePage() {
       durationSeconds: result.durationSeconds,
       createdAt: new Date().toISOString(),
     });
+    if (assignmentId) {
+      await saveAssignmentSubmission({
+        assignmentId,
+        userId: uid,
+        assignmentType: "exercise",
+        score: result.score,
+        status: "completed",
+        completedAt: new Date().toISOString(),
+      });
+    }
     setAttempts((current) => [
       {
         id: `local-${Date.now()}`,

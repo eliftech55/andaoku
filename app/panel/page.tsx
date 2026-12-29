@@ -22,7 +22,7 @@ import {
   Calendar,
   AlertCircle,
 } from "lucide-react";
-import { getAssignmentsForStudent, getUserAssessmentResults, getUserClassMemberships, getUserProgressList, getUserReadingSessions } from "@/lib/firebase/firestore";
+import { getAssignmentSubmissions, getAssignmentsForStudent, getUserAssessmentResults, getUserClassMemberships, getUserExerciseAttempts, getUserProgressList, getUserReadingSessions } from "@/lib/firebase/firestore";
 import { AssessmentResult, LearningModule, UserProgress, ReadingSession, TeacherAssignment } from "@/lib/types";
 import { generateLearningRecommendation } from "@/lib/services/recommendationEngine";
 import { fetchAllModules, fetchActivities } from "@/lib/services/contentService";
@@ -39,6 +39,8 @@ export default function UserDashboardPage() {
   const [modules, setModules] = useState<LearningModule[]>([]);
   const [readingSessions, setReadingSessions] = useState<ReadingSession[]>([]);
   const [assignments, setAssignments] = useState<TeacherAssignment[]>([]);
+  const [assignmentSubmissions, setAssignmentSubmissions] = useState<Awaited<ReturnType<typeof getAssignmentSubmissions>>>([]);
+  const [exerciseAttempts, setExerciseAttempts] = useState<Awaited<ReturnType<typeof getUserExerciseAttempts>>>([]);
   const [isClassStudent, setIsClassStudent] = useState(false);
   const [recommendation, setRecommendation] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -48,7 +50,7 @@ export default function UserDashboardPage() {
       const uid = user?.uid || profile?.uid || "demo-learner-123";
 
       try {
-        const [results, progress, sessions, modules, activities, teacherAssignments, classMemberships] = await Promise.all([
+        const [results, progress, sessions, modules, activities, teacherAssignments, classMemberships, userExerciseAttempts] = await Promise.all([
           getUserAssessmentResults(uid),
           getUserProgressList(uid),
           getUserReadingSessions(uid),
@@ -56,7 +58,9 @@ export default function UserDashboardPage() {
           fetchActivities(),
           getAssignmentsForStudent(uid),
           getUserClassMemberships(uid),
+          getUserExerciseAttempts(uid),
         ]);
+        const submissions = await getAssignmentSubmissions(teacherAssignments.map((assignment) => assignment.id));
 
         const assignedModuleIds = new Set(
           teacherAssignments
@@ -86,6 +90,8 @@ export default function UserDashboardPage() {
         setModules(assignedModules);
         setReadingSessions(sessions);
         setAssignments(teacherAssignments);
+        setAssignmentSubmissions(submissions);
+        setExerciseAttempts(userExerciseAttempts);
         setIsClassStudent(isClassStudent);
 
         // Kural tabanlı öneri motorunu çalıştır
@@ -258,12 +264,31 @@ export default function UserDashboardPage() {
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {assignments.map((assignment) => (
-              <Card key={assignment.id} className="border-amber-200 bg-amber-50/40">
+              (() => {
+                const submission = assignmentSubmissions.find((item) => item.assignmentId === assignment.id);
+                const matchingAttempts = exerciseAttempts.filter((attempt) =>
+                  assignment.assignmentType === "exercise" &&
+                  (attempt.activityId === assignment.targetId || assignment.activityIds?.includes(attempt.activityId))
+                );
+                const assignedModuleProgress = assignment.assignmentType === "module"
+                  ? progressList.find((item) => item.moduleId === assignment.targetId)
+                  : undefined;
+                const completionScore = submission?.score
+                  ?? assignedModuleProgress?.overallScore
+                  ?? (matchingAttempts.length ? Math.max(...matchingAttempts.map((attempt) => attempt.score)) : undefined);
+                const completed = submission?.status === "completed" || completionScore !== undefined;
+                const href = assignment.assignmentType === "passage"
+                  ? `/panel/okuma-laboratuvari?passageId=${encodeURIComponent(assignment.targetId)}&assignmentId=${encodeURIComponent(assignment.id)}`
+                  : assignment.assignmentType === "module"
+                    ? `/panel/ogrenme-yolu?moduleId=${encodeURIComponent(assignment.targetId)}#module-${encodeURIComponent(assignment.targetId)}`
+                    : `/panel/egzersizler/${encodeURIComponent(assignment.targetId)}?assignmentId=${encodeURIComponent(assignment.id)}`;
+                return <Card key={assignment.id} className={completed ? "border-emerald-200 bg-emerald-50/60" : "border-amber-200 bg-amber-50/40"}>
                 <CardContent className="flex items-center justify-between gap-3 p-5">
-                  <div><p className="font-bold text-charcoal">{assignment.title}</p><p className="mt-1 text-xs text-charcoal-muted">{assignment.dueAt ? `Son tarih: ${new Date(assignment.dueAt).toLocaleDateString("tr-TR")}` : "Son tarih yok"}</p></div>
-                  <Link href={assignment.assignmentType === "passage" ? `/panel/okuma-laboratuvari?passageId=${encodeURIComponent(assignment.targetId)}` : assignment.assignmentType === "module" ? `/panel/ogrenme-yolu?moduleId=${encodeURIComponent(assignment.targetId)}#module-${encodeURIComponent(assignment.targetId)}` : `/panel/egzersizler/${encodeURIComponent(assignment.targetId)}`}><Button size="sm" variant="amber">Başla</Button></Link>
+                  <div><p className="font-bold text-charcoal">{assignment.title}</p><p className="mt-1 text-xs text-charcoal-muted">{assignment.dueAt ? `Son tarih: ${new Date(assignment.dueAt).toLocaleDateString("tr-TR")}` : "Son tarih yok"}</p><p className={completed ? "mt-2 text-xs font-bold text-emerald-700" : "mt-2 text-xs text-amber-800"}>{completed ? `Tamamlandı · %${completionScore ?? 0}` : "Henüz tamamlanmadı"}</p></div>
+                  <Link href={href}><Button size="sm" variant={completed ? "outline" : "amber"}>{completed ? "Tekrar Et" : "Başla"}</Button></Link>
                 </CardContent>
-              </Card>
+              </Card>;
+              })()
             ))}
           </div>
         </section>
