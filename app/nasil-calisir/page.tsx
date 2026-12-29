@@ -128,7 +128,7 @@ export default function NasilCalisirPage() {
         <div className="text-center space-y-3">
           <Badge variant="amber">Platformun Temel Özellikleri</Badge>
           <h2 className="text-3xl sm:text-4xl font-extrabold font-serif text-charcoal">
-            Öğrenme yolculuğunuz için bütünleşik araçlar
+            Öğrenme Yolculuğunuz İçin Bütünleşik Araçlar
           </h2>
           <p className="text-sm text-charcoal-muted max-w-3xl mx-auto leading-relaxed">
             AndaOku; okuma hızı, görsel dikkat, akıcılık ve anlama becerilerini tek bir öğrenme akışında bir araya getirir.
