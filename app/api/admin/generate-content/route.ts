@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { NextRequest, NextResponse } from "next/server";
+import { ZodError } from "zod";
 import { countTurkishWords } from "@/lib/utils/readingMetrics";
 import { generatedContentSchema, generationInputSchema } from "@/lib/validation/generatedContent";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
@@ -59,7 +60,18 @@ function parseGeneratedContent(responseText: string | undefined) {
     throw new Error("Gemini boş yanıt döndürdü.");
   }
 
-  const output = generatedContentSchema.parse(JSON.parse(responseText));
+  let output;
+  try {
+    output = generatedContentSchema.parse(JSON.parse(responseText));
+  } catch (error) {
+    if (error instanceof ZodError) {
+      const hasInvalidOptions = error.issues.some((issue) => issue.path.includes("options"));
+      if (hasInvalidOptions) {
+        throw new Error("Yapay zekâ her soru için tam 4 seçenek üretemedi. Lütfen yeniden deneyin.");
+      }
+    }
+    throw error;
+  }
   if (output.questions.length !== 10) {
     throw new Error("Yapay zekâ doğrulanabilir 10 soruluk içerik üretemedi.");
   }
@@ -111,6 +123,8 @@ const generatedContentJsonSchema = {
           },
           options: {
             type: "array",
+            minItems: 4,
+            maxItems: 4,
             items: {
               type: "object",
               properties: {
