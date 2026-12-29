@@ -113,7 +113,7 @@ export default function HomePage() {
       <section className="relative pt-12 pb-20 md:pt-20 md:pb-28 overflow-hidden bg-gradient-to-b from-ivory-warm to-ivory">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10">
           <Badge variant="amber" className="mb-4 px-3.5 py-1 text-xs uppercase tracking-wider font-semibold">
-            Araştırma Temelli Bilişsel Okuma Platformu
+            Anlayarak Hızlı Okuma Platformu
           </Badge>
 
           <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-brand-950 font-serif max-w-4xl mx-auto leading-tight">
