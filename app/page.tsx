@@ -117,12 +117,11 @@ export default function HomePage() {
           </Badge>
 
           <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-brand-950 font-serif max-w-4xl mx-auto leading-tight">
-            Daha bilinçli oku, <br className="hidden sm:inline" />
-            <span className="text-amber-600">daha iyi anla.</span>
+            Anda Oku Anla Oku
           </h1>
 
           <p className="mt-6 text-base sm:text-xl text-charcoal-muted max-w-2xl mx-auto leading-relaxed">
-            Okuma hızını geliştir, anlamı kaybetme. AndaOku; görsel tarama, kelime tanıma, akıcılık ve derinlemesine anlama becerilerini bütünleşik olarak geliştiren çağdaş bir eğitim teknolojisidir.
+            AndaOku; görsel tarama, kelime tanıma, akıcılık ve derinlemesine anlama becerilerini bütünleşik olarak geliştiren bir platformdur.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
