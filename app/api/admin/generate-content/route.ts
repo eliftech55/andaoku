@@ -35,6 +35,13 @@ function isModelCapacityError(error: unknown): boolean {
   );
 }
 
+function isQuotaExceededError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    /resource_exhausted|rate limit exceeded|requests per day|daily limit|quota/i.test(error.message)
+  );
+}
+
 function isTimeoutError(error: unknown): boolean {
   return (
     error instanceof Error &&
@@ -268,6 +275,12 @@ Türkçe, özgün bir okuma-anlama paketi oluştur. Tek bir tutarlı başlık, k
         { status: 202, headers: { "Cache-Control": "no-store" } }
       );
     } catch (error) {
+      if (isQuotaExceededError(error)) {
+        return NextResponse.json(
+          { error: "Gemini günlük ücretsiz kullanım kotası doldu. Daha sonra yeniden deneyin veya Google AI Studio planınızı yükseltin." },
+          { status: 429 }
+        );
+      }
       if (!isModelCapacityError(error)) throw error;
 
       console.error("Gemini modeli şu anda yoğun:", error);
@@ -340,6 +353,12 @@ export async function GET(request: NextRequest) {
         .map((item) => [item.code, item.message].filter(Boolean).join(": "))
         .filter(Boolean);
       const providerErrorMessage = providerErrors.join("; ");
+      if (isQuotaExceededError(new Error(providerErrorMessage))) {
+        return NextResponse.json(
+          { error: "Gemini günlük ücretsiz kullanım kotası doldu. Daha sonra yeniden deneyin veya Google AI Studio planınızı yükseltin." },
+          { status: 429, headers: { "Cache-Control": "no-store" } }
+        );
+      }
       if (isModelCapacityError(new Error(providerErrorMessage))) {
         return NextResponse.json(
           { error: "Gemini modeli geçici olarak yoğun. Lütfen birkaç dakika sonra yeniden deneyin." },
