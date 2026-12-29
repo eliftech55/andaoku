@@ -35,11 +35,6 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/ozellikler" className="hover:text-brand-700 transition-colors">
-                  Öğrenme Modülleri
-                </Link>
-              </li>
-              <li>
                 <Link href="/panel/okuma-laboratuvari" className="hover:text-brand-700 transition-colors">
                   Okuma Laboratuvarı
                 </Link>

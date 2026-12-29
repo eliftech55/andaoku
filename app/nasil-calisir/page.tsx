@@ -13,7 +13,29 @@ import {
   ArrowRight,
   ShieldCheck,
   CheckCircle,
+  Zap,
+  Eye,
+  BrainCircuit,
+  Compass,
+  LineChart,
+  GraduationCap,
+  Settings,
+  Sparkles,
 } from "lucide-react";
+
+const platformFeatures = [
+  { title: "Başlangıç Seviye Tespiti", icon: Target, desc: "Okuma hızınızı (WPM) ve okuduğunu anlama düzeyinizi ayrı ayrı ölçen başlangıç değerlendirmesiyle size uygun bir öğrenme rotası oluşturulur." },
+  { title: "Okuma Laboratuvarı", icon: BookOpen, desc: "Standart metin, kelime gruplarıyla blok okuma ve RSVP flaş gösterim yöntemlerini deneyebilir; okuma hızınızı ve anlama oranınızı birlikte takip edebilirsiniz." },
+  { title: "Görsel Dikkat ve Göz Egzersizleri", icon: Eye, desc: "Görsel dikkat matrisi, hareketli hedef takibi ve sakkadik bakış çalışmalarıyla tarama, odaklanma ve el-göz koordinasyonu becerilerinizi geliştirin." },
+  { title: "Hızlı Kelime Tanıma ve Akıcılık", icon: Zap, desc: "RSVP çalışmaları ve ritim egzersizleriyle kelimeleri daha hızlı tanıyın, gereksiz geriye dönüşleri azaltın ve dengeli bir okuma temposu geliştirin." },
+  { title: "Derinlemesine Anlama", icon: BrainCircuit, desc: "Ana fikir, yardımcı düşünce, neden-sonuç ilişkisi ve çıkarım yapma sorularıyla hız kazanırken metnin anlamını koruyun." },
+  { title: "Modüllerle Kademeli İlerleme", icon: CheckCircle, desc: "Bireysel kullanıcılar modüllerde ön koşulları sırayla tamamlar. Bir sonraki modülün açılması için başarı oranının en az %75 olması gerekir." },
+  { title: "Kişiselleştirilmiş Öğrenme Rotası", icon: Compass, desc: "Kural tabanlı öneri sistemi, güçlü ve gelişime açık becerilerinize göre sıradaki etkinlik ve modül için yönlendirme sunar." },
+  { title: "Gelişim Grafikleri ve Beceri Takibi", icon: LineChart, desc: "Tamamlanan seansları, WPM değerlerini, anlama puanlarını ve becerilerdeki ilerlemenizi panelden izleyin." },
+  { title: "Öğretmen ve Sınıf Yönetimi", icon: GraduationCap, desc: "Öğretmenler sınıf oluşturabilir; öğrencilere metin, egzersiz veya modül atayabilir ve öğrencilerin sonuçlarını takip edebilir." },
+  { title: "Profil ve Okuma Tercihleri", icon: Settings, desc: "Profil bilgilerinizi ve okuma ekranı tercihlerinizi yazı boyutu ve tema seçenekleriyle kişiselleştirin." },
+  { title: "Bilimsel Gelişim Yaklaşımı", icon: Sparkles, desc: "Platform, hızlı okumayı yalnızca hız göstergesi olarak değil; anlama, kavrama ve sürdürülebilir okuma alışkanlığıyla birlikte ele alır." },
+];
 
 export default function NasilCalisirPage() {
   const steps = [
@@ -101,6 +123,36 @@ export default function NasilCalisirPage() {
           );
         })}
       </div>
+
+      <section className="space-y-6">
+        <div className="text-center space-y-3">
+          <Badge variant="amber">Platformun Temel Özellikleri</Badge>
+          <h2 className="text-3xl sm:text-4xl font-extrabold font-serif text-charcoal">
+            Öğrenme yolculuğunuz için bütünleşik araçlar
+          </h2>
+          <p className="text-sm text-charcoal-muted max-w-3xl mx-auto leading-relaxed">
+            AndaOku; okuma hızı, görsel dikkat, akıcılık ve anlama becerilerini tek bir öğrenme akışında bir araya getirir.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {platformFeatures.map((feature) => {
+            const Icon = feature.icon;
+            return (
+              <Card key={feature.title} className="border-sage-200 hover:shadow-md transition-shadow">
+                <CardHeader>
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 mb-2">
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <CardTitle className="text-lg font-bold font-serif">{feature.title}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xs text-charcoal-muted leading-relaxed">{feature.desc}</p>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Bilimsel Dürüstlük Çerçevesi */}
       <div className="rounded-3xl bg-sage-50 border border-sage-200 p-8 space-y-3">

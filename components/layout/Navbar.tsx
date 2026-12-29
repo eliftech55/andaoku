@@ -52,14 +52,6 @@ export function Navbar() {
           >
             Nasıl Çalışır?
           </Link>
-          <Link
-            href="/ozellikler"
-            className={`transition-colors hover:text-brand-700 ${
-              isActive("/ozellikler") ? "text-brand-800 font-semibold" : "text-charcoal-muted"
-            }`}
-          >
-            Özellikler
-          </Link>
           <>
             <Link
               href="/panel/okuma-laboratuvari"
@@ -178,13 +170,6 @@ export function Navbar() {
             className="block px-3 py-2 rounded-lg text-sm font-medium text-charcoal hover:bg-ivory-beige"
           >
             Nasıl Çalışır?
-          </Link>
-          <Link
-            href="/ozellikler"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg text-sm font-medium text-charcoal hover:bg-ivory-beige"
-          >
-            Özellikler
           </Link>
           <Link
             href="/panel"
