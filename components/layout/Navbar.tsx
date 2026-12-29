@@ -2,12 +2,12 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  BookOpen,
   Menu,
   X,
   Compass,
@@ -30,18 +30,8 @@ export function Navbar() {
     <header className="sticky top-0 z-40 w-full border-b border-sage-200/80 bg-ivory/90 backdrop-blur-md">
       <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6">
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-700 text-amber-400 shadow-sm transition-transform group-hover:scale-105">
-            <BookOpen className="h-5 w-5" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-extrabold text-xl tracking-tight text-brand-950 font-serif">
-              Anda<span className="text-amber-600">Oku</span>
-            </span>
-            <span className="text-[10px] text-charcoal-muted tracking-wide font-sans">
-              Daha bilinçli oku, daha iyi anla
-            </span>
-          </div>
+        <Link href="/" className="flex items-center gap-2.5 group" aria-label="AndaOku ana sayfa">
+          <Image src="/andaoku-logo.png" alt="AndaOku — Anda oku, anla oku" width={150} height={82} priority className="h-12 w-auto object-contain transition-transform group-hover:scale-105 sm:h-14" />
         </Link>
 
         {/* Masaüstü Navigasyon */}

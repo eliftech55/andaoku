@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import { BookOpen, ShieldCheck, HeartHandshake } from "lucide-react";
+import Image from "next/image";
+import { ShieldCheck, HeartHandshake } from "lucide-react";
 
 export function Footer() {
   return (
@@ -9,14 +10,7 @@ export function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           {/* Kolon 1: Marka ve Misyon */}
           <div className="space-y-4 md:col-span-1">
-            <div className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-700 text-amber-400">
-                <BookOpen className="h-5 w-5" />
-              </div>
-              <span className="font-extrabold text-xl text-brand-950 font-serif">
-                Anda<span className="text-amber-600">Oku</span>
-              </span>
-            </div>
+            <Image src="/andaoku-logo.png" alt="AndaOku — Anda oku, anla oku" width={180} height={98} className="h-16 w-auto object-contain" />
             <p className="text-sm font-medium text-brand-900 font-serif italic">
               “Daha bilinçli oku, daha iyi anla.”
             </p>

@@ -2,13 +2,14 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/modal";
-import { BookOpen, LogIn, Lock, Mail, AlertCircle, Sparkles } from "lucide-react";
+import { LogIn, Lock, Mail, AlertCircle, Sparkles } from "lucide-react";
 import { resetPassword } from "@/lib/firebase/auth";
 import { UserRole } from "@/lib/types";
 
@@ -82,10 +83,8 @@ export default function GirisPage() {
     <div className="container mx-auto px-4 py-12 flex flex-col items-center justify-center min-h-[80vh]">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
-          <Link href="/" className="inline-flex items-center gap-2 group">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-700 text-amber-400">
-              <BookOpen className="h-6 w-6" />
-            </div>
+          <Link href="/" className="inline-flex items-center gap-2 group" aria-label="AndaOku ana sayfa">
+            <Image src="/andaoku-logo.png" alt="AndaOku — Anda oku, anla oku" width={260} height={142} className="h-24 w-auto object-contain" />
           </Link>
           <h1 className="text-2xl font-bold font-serif text-charcoal">AndaOku'ya Giriş Yap</h1>
           <p className="text-xs text-charcoal-muted">
