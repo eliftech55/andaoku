@@ -60,15 +60,6 @@ export function Navbar() {
           >
             Özellikler
           </Link>
-          <Link
-            href="/panel/kutuphane"
-            className={`transition-colors hover:text-brand-700 ${
-              isActive("/panel/kutuphane") ? "text-brand-800 font-semibold" : "text-charcoal-muted"
-            }`}
-          >
-            Kütüphane
-          </Link>
-
           <>
             <Link
               href="/panel/okuma-laboratuvari"
@@ -194,13 +185,6 @@ export function Navbar() {
             className="block px-3 py-2 rounded-lg text-sm font-medium text-charcoal hover:bg-ivory-beige"
           >
             Özellikler
-          </Link>
-          <Link
-            href="/panel/kutuphane"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg text-sm font-medium text-charcoal hover:bg-ivory-beige"
-          >
-            Kütüphane
           </Link>
           <Link
             href="/panel"
