@@ -339,6 +339,13 @@ export async function GET(request: NextRequest) {
       const providerErrors = (interaction.errors || [])
         .map((item) => [item.code, item.message].filter(Boolean).join(": "))
         .filter(Boolean);
+      const providerErrorMessage = providerErrors.join("; ");
+      if (isModelCapacityError(new Error(providerErrorMessage))) {
+        return NextResponse.json(
+          { error: "Gemini modeli geçici olarak yoğun. Lütfen birkaç dakika sonra yeniden deneyin." },
+          { status: 503, headers: { "Cache-Control": "no-store" } }
+        );
+      }
       console.error("Gemini içerik üretimi tamamlanamadı:", {
         status: interaction.status,
         errors: providerErrors,
@@ -346,7 +353,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         {
           error: providerErrors.length
-            ? `Gemini üretimi ${interaction.status}: ${providerErrors.join("; ")}`
+            ? `Gemini üretimi ${interaction.status}: ${providerErrorMessage}`
             : `Gemini üretimi ${interaction.status} durumunda sonlandı. Lütfen yeniden deneyin.`,
         },
         { status: 502, headers: { "Cache-Control": "no-store" } }
