@@ -186,11 +186,15 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
       return { x: 380 + Math.sin(t) * 280, y: 190 + Math.sin(t * 2) * 125 };
     }
     if (currentLevel === 3) {
-      const easedProgress = progress * progress;
+      const startDelay = 0.12;
+      const motionProgress = progress <= startDelay
+        ? 0
+        : (progress - startDelay) / (1 - startDelay);
+      const easedProgress = motionProgress * motionProgress * 0.82;
       return {
-        x: 380 + Math.sin(easedProgress * Math.PI * 6) * 300,
-        // Keep the level 3 vertical movement slower so the target is easier to follow.
-        y: 45 + easedProgress * 160,
+        x: 380 + Math.sin(easedProgress * Math.PI * 6) * 340,
+        // Keep the route large while starting and moving slowly at level 3.
+        y: 45 + easedProgress * 260,
       };
     }
     if (currentLevel === 4) {
