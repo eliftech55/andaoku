@@ -192,7 +192,8 @@ export default function StudentExercisesPage() {
                           const unlocked = isExerciseAvailable(
                             moduleUnlocked,
                             previousPassed(activity.level || 1),
-                            assignedActivityIds.has(activity.id)
+                            // A module assignment includes all of its configured exercises.
+                            assignedModuleIds.has(module.id) || assignedActivityIds.has(activity.id)
                           );
                           const latest = activityAttempts(activity)[0];
                           return (
