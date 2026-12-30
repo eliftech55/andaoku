@@ -189,7 +189,7 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
       return {
         x: 380 + Math.sin(progress * Math.PI * 6) * 300,
         // Keep the level 3 vertical movement slower so the target is easier to follow.
-        y: 45 + progress * 220,
+        y: 45 + progress * 160,
       };
     }
     if (currentLevel === 4) {
