@@ -1213,7 +1213,7 @@ export const SEED_PLACEMENT_PASSAGES: PlacementPassage[] = [
 export const SEED_PLACEMENT_EXAMS: PlacementExam[] = [
   {
     id: "exam-pri-01",
-    title: "İlkokul Başlangıç Seviye Tespit Sınavı",
+    title: "Başlangıç Seviye Tespit Sınavı",
     code: "ilk-okul-baslangic-01",
     description: "İlkokul öğrencileri için okuma hızı ve temel anlama düzeyini belirleyen 10 soruluk seviye tespit sınavı.",
     educationLevels: ["primary"],
