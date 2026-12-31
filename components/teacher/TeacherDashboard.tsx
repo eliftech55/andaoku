@@ -112,6 +112,7 @@ export function TeacherDashboard() {
   const { user, profile } = useAuth();
   const teacherId = user?.uid || profile?.uid || "";
   const [classes, setClasses] = useState<ClassItem[]>([]);
+  const [classMemberCounts, setClassMemberCounts] = useState<Record<string, number>>({});
   const [classId, setClassId] = useState("");
   const [members, setMembers] = useState<ClassMembership[]>([]);
   const [assignments, setAssignments] = useState<TeacherAssignment[]>([]);
@@ -220,6 +221,13 @@ export function TeacherDashboard() {
       fetchAllModules(),
     ]);
     setClasses(c);
+    const memberCounts = await Promise.all(
+      c.map(async (classItem) => [
+        classItem.id,
+        (await getClassMemberships(classItem.id)).filter((member) => member.status === "active").length,
+      ] as const)
+    );
+    setClassMemberCounts(Object.fromEntries(memberCounts));
     setAssignments(a);
     setContentPackages(content);
     setPassages(content.map((item) => item.passage));
@@ -755,7 +763,7 @@ export function TeacherDashboard() {
         {classes.map((c) => (
           <Card
             key={c.id}
-            className={`${classColors[c.educationLevel as "primary" | "middle" | "high"] || "border-sage-200 bg-white"} ${c.id === classId ? "ring-2 ring-amber-400" : ""}`}
+            className={`${classColors[c.educationLevel as "primary" | "middle" | "high"] || "border-sage-200 bg-white"} transition-all ${c.id === classId ? "ring-4 ring-brand-700 shadow-xl scale-[1.01]" : "hover:shadow-md"}`}
           >
             <CardContent className="p-4">
               <button
@@ -787,6 +795,9 @@ export function TeacherDashboard() {
                 </div>
                 <p className="mt-1 text-xs text-charcoal-muted">
                   Sınıf türü: {labels[c.educationLevel]}
+                </p>
+                <p className="mt-1 text-xs font-semibold text-charcoal-muted">
+                  Öğrenci sayısı: {classMemberCounts[c.id] ?? 0}
                 </p>
               </button>{" "}
               <div className="mt-2 flex justify-end">
