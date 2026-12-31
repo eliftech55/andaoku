@@ -106,7 +106,7 @@ function OkumaLaboratuvariContent() {
         const activityId = searchParams.get("activityId");
         const currentUserId = user?.uid || profile?.uid;
         const studentClasses = currentUserId ? await getUserClasses(currentUserId) : [];
-        const learnerLevel = studentClasses[0]?.educationLevel || "high";
+        const learnerLevel = studentClasses[0]?.educationLevel || profile?.educationLevel || "high";
         if (active) setRequestedModuleId(moduleId);
         const activityList = moduleId ? await fetchActivities(moduleId) : [];
         const moduleList = moduleId ? await fetchAllModules(learnerLevel) : [];

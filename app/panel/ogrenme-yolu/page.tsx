@@ -85,7 +85,7 @@ export default function OgrenmeYoluPage() {
           getUserProgressList(uid),
           fetchActivities(),
         ]);
-        const learnerLevel = studentClasses[0]?.educationLevel || "high";
+        const learnerLevel = studentClasses[0]?.educationLevel || profile?.educationLevel || "high";
         const [mods, passageList] = await Promise.all([
           fetchAllModules(learnerLevel),
           fetchPassages(learnerLevel),
