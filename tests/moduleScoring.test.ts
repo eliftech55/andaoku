@@ -71,6 +71,18 @@ describe("module scoring", () => {
     expect(result.overallScore).toBeNull();
     expect(result.isComplete).toBe(false);
   });
+
+  it("uses the reading score as the module score when no exercises are assigned", () => {
+    const result = calculateModuleScore({
+      readingScore: 75,
+      exerciseTypes: [],
+      bestExerciseScores: {},
+    });
+
+    expect(result.exerciseScore).toBe(0);
+    expect(result.overallScore).toBe(75);
+    expect(result.isComplete).toBe(true);
+  });
 });
 
 describe("exercise level unlocking", () => {

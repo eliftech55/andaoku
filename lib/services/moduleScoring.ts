@@ -41,10 +41,14 @@ export function calculateModuleScore({
       )
     : 0;
   const hasCompletedAllExerciseTypes =
-    exerciseTypes.length > 0 &&
+    exerciseTypes.length === 0 ||
     exerciseTypes.every((type) => bestExerciseScores[type] !== undefined);
   const overallScore =
-    readingScore === undefined ? null : Math.round((readingScore + exerciseScore) / 2);
+    readingScore === undefined
+      ? null
+      : exerciseTypes.length === 0
+        ? readingScore
+        : Math.round((readingScore + exerciseScore) / 2);
 
   return {
     exerciseScore,
