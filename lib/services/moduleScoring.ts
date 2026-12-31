@@ -22,6 +22,12 @@ export function getModuleCompletionScore(module?: Pick<LearningModule, "required
     : module?.requiredCompletionScore ?? MODULE_COMPLETION_SCORE;
 }
 
+export function getProgressScore(
+  progress?: Pick<UserProgress, "overallScore" | "completionPercentage"> | null,
+): number {
+  return progress?.overallScore ?? progress?.completionPercentage ?? 0;
+}
+
 export function calculateModuleScore({
   readingScore,
   exerciseTypes,
@@ -80,7 +86,7 @@ export function isModuleUnlocked(
     const prerequisiteProgress = progress.find((item) => item.moduleId === prerequisiteId);
     return Boolean(
       prerequisiteModule &&
-      (prerequisiteProgress?.overallScore ?? 0) >=
+      getProgressScore(prerequisiteProgress) >=
         getModuleCompletionScore(prerequisiteModule)
     );
   });

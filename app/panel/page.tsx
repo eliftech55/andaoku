@@ -28,7 +28,7 @@ import { generateLearningRecommendation } from "@/lib/services/recommendationEng
 import { fetchAllModules, fetchActivities } from "@/lib/services/contentService";
 import { ProgressCharts } from "@/components/charts/ProgressCharts";
 import { formatDuration } from "@/lib/utils";
-import { getAssignedModules, getModuleCompletionScore, isModuleUnlocked } from "@/lib/services/moduleScoring";
+import { getAssignedModules, getModuleCompletionScore, getProgressScore, isModuleUnlocked } from "@/lib/services/moduleScoring";
 
 export default function UserDashboardPage() {
   const { user, profile } = useAuth();
@@ -148,7 +148,7 @@ export default function UserDashboardPage() {
   const assignedModules = isClassStudent ? getAssignedModules(modules, assignedModuleIds) : modules;
   const completedModulesCount = assignedModules.filter((module) => {
     const progress = progressList.find((item) => item.moduleId === module.id);
-    return (progress?.overallScore ?? 0) >= getModuleCompletionScore(module);
+    return getProgressScore(progress) >= getModuleCompletionScore(module);
   }).length;
   const totalActivitiesCount = readingSessions.length;
   const displayName =

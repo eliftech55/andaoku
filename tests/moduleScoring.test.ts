@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateModuleScore, getAssignedModules, isExerciseAvailable, isExerciseLevelUnlocked, isModuleUnlocked } from "../lib/services/moduleScoring";
+import { calculateModuleScore, getAssignedModules, getProgressScore, isExerciseAvailable, isExerciseLevelUnlocked, isModuleUnlocked } from "../lib/services/moduleScoring";
 import { ExerciseKind, LearningModule, UserProgress } from "../lib/types";
 
 const exerciseTypes: ExerciseKind[] = ["peripheral_vision", "target_scan"];
@@ -166,6 +166,22 @@ describe("module unlocking", () => {
     }];
 
     expect(isModuleUnlocked(lockedModule, [prerequisite, lockedModule], progress)).toBe(true);
+  });
+
+  it("uses the legacy completion percentage when overall score is missing", () => {
+    const progress: UserProgress = {
+      id: "progress-1",
+      userId: "user-1",
+      moduleId: "module-1",
+      status: "completed",
+      completionPercentage: 75,
+      attemptCount: 1,
+      lastActivityAt: "",
+      updatedAt: "",
+    };
+
+    expect(getProgressScore(progress)).toBe(75);
+    expect(isModuleUnlocked(lockedModule, [prerequisite, lockedModule], [progress])).toBe(true);
   });
 });
 

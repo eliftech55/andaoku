@@ -166,9 +166,7 @@ function OkumaLaboratuvariContent() {
           ? unseenPassages[Math.floor(Math.random() * unseenPassages.length)]
           : lowestScorePassages[Math.floor(Math.random() * lowestScorePassages.length)] || null;
         const availableList = moduleId
-          ? randomCandidate
-            ? [randomCandidate]
-            : selectionPool
+          ? selectionPool
           : hasRequestedContent
           ? list
           : randomCandidate
@@ -176,7 +174,7 @@ function OkumaLaboratuvariContent() {
             : eligiblePassages;
         if (active) setLabHistory(storedHistory);
         const requestedPassageId = moduleId
-          ? null
+          ? module?.readingPassageId || searchParams.get("passageId")
           : activity?.contentConfig.passageId || searchParams.get("passageId");
         let target: ReadingPassage | null = requestedPassageId
           ? availableList.find((passage) => passage.id === requestedPassageId) || null

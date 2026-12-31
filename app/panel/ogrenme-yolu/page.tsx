@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { fetchActivities, fetchAllModules, fetchPassages } from "@/lib/services/contentService";
 import { getAssignmentsForStudent, getUserClasses, getUserProgressList } from "@/lib/firebase/firestore";
-import { getAssignedModules, getModuleCompletionScore, isModuleUnlocked } from "@/lib/services/moduleScoring";
+import { getAssignedModules, getModuleCompletionScore, getProgressScore, isModuleUnlocked } from "@/lib/services/moduleScoring";
 import type { Activity as LearningActivity, ExerciseKind, LearningModule, ReadingPassage, UserProgress } from "@/lib/types";
 import { AVAILABLE_EXERCISE_KINDS } from "@/lib/services/exerciseCatalog";
 
@@ -111,7 +111,7 @@ export default function OgrenmeYoluPage() {
     modules
       .filter((module) => {
         const progress = progressList.find((item) => item.moduleId === module.id);
-        return (progress?.overallScore ?? 0) >= getModuleCompletionScore(module);
+        return getProgressScore(progress) >= getModuleCompletionScore(module);
       })
       .map((module) => module.id)
   );
