@@ -62,12 +62,6 @@ const labels: Record<EducationLevel, string> = {
   adult: "Yetişkin",
 };
 
-const classColors: Record<"primary" | "middle" | "high", string> = {
-  primary: "border-amber-300 bg-amber-50",
-  middle: "border-sky-300 bg-sky-50",
-  high: "border-violet-300 bg-violet-50",
-};
-
 type AssignmentStudentProgress = {
   member: ClassMembership;
   status: "not_started" | "in_progress" | "completed";
@@ -763,7 +757,7 @@ export function TeacherDashboard() {
         {classes.map((c) => (
           <Card
             key={c.id}
-            className={`${classColors[c.educationLevel as "primary" | "middle" | "high"] || "border-sage-200 bg-white"} transition-all ${c.id === classId ? "ring-4 ring-brand-700 shadow-xl scale-[1.01]" : "hover:shadow-md"}`}
+            className={`border-sage-200 bg-white transition-all ${c.id === classId ? "border-sky-400 bg-sky-50 ring-4 ring-sky-300 shadow-xl scale-[1.01]" : "hover:shadow-md"}`}
           >
             <CardContent className="p-4">
               <button
