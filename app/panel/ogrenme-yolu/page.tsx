@@ -87,7 +87,7 @@ export default function OgrenmeYoluPage() {
         ]);
         const learnerLevel = studentClasses[0]?.educationLevel || "high";
         const [mods, passageList] = await Promise.all([
-          fetchAllModules(learnerLevel),
+          fetchAllModules(),
           fetchPassages(learnerLevel),
         ]);
         const moduleAssignments = assignments.filter((assignment) => assignment.assignmentType === "module");

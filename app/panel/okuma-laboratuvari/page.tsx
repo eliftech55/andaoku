@@ -111,7 +111,7 @@ function OkumaLaboratuvariContent() {
         const learnerLevel = studentClasses[0]?.educationLevel || "high";
         if (active) setRequestedModuleId(moduleId);
         const activityList = moduleId ? await fetchActivities(moduleId) : [];
-        const moduleList = moduleId ? await fetchAllModules(learnerLevel) : [];
+        const moduleList = moduleId ? await fetchAllModules() : [];
         const module = moduleList.find((item) => item.id === moduleId) || null;
         const moduleActivityList = module
           ? [...activityList, ...buildFallbackModuleActivities(module)].filter(

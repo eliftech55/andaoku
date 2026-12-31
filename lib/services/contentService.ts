@@ -43,12 +43,11 @@ export async function fetchAllModules(level?: EducationLevel): Promise<LearningM
   try {
     const list = await getLearningModulesFirestore();
     if (list && list.length > 0) {
-      const publishedModules = list.filter(
+      return list.filter(
         (module) =>
           module.status === "published" &&
           (!level || !module.educationLevel || module.educationLevel === level),
       );
-      if (publishedModules.length > 0) return publishedModules;
     }
   } catch (e) {
     console.warn("Firestore'dan modüller alınamadı, başlangıç paketi kullanılıyor.");
