@@ -109,16 +109,22 @@ function OkumaLaboratuvariContent() {
         const currentUserId = user?.uid || profile?.uid;
         const studentClasses = currentUserId ? await getUserClasses(currentUserId) : [];
         const learnerLevel = studentClasses[0]?.educationLevel || "high";
-        if (active) setRequestedModuleId(moduleId);
-        const activityList = moduleId ? await fetchActivities(moduleId) : [];
         const moduleList = moduleId ? await fetchAllModules() : [];
-        const module = moduleList.find((item) => item.id === moduleId) || null;
+        const requestedOrder = Number(moduleId?.match(/(?:^|-)(\d+)$/)?.[1]);
+        const module = moduleList.find((item) => item.id === moduleId)
+          || (Number.isFinite(requestedOrder)
+            ? moduleList.find((item) => item.order === requestedOrder)
+            : undefined)
+          || null;
+        const effectiveModuleId = module?.id || moduleId;
+        if (active) setRequestedModuleId(effectiveModuleId);
+        const activityList = effectiveModuleId ? await fetchActivities(effectiveModuleId) : [];
         const moduleActivityList = module
           ? [...activityList, ...buildFallbackModuleActivities(module)].filter(
               (activity, index, all) => all.findIndex((candidate) => candidate.id === activity.id) === index,
             )
-          : activityList;
-        const progressList = moduleId && currentUserId
+          : activityList.filter((activity) => activity.moduleId === effectiveModuleId);
+        const progressList = effectiveModuleId && currentUserId
           ? await getUserProgressList(currentUserId)
           : [];
         const activity = moduleActivityList.find((item) => item.id === activityId) || null;
@@ -137,7 +143,7 @@ function OkumaLaboratuvariContent() {
         }
         if (active) {
           setSelectedModule(module);
-          setModuleProgress(progressList.find((item) => item.moduleId === moduleId) || null);
+          setModuleProgress(progressList.find((item) => item.moduleId === effectiveModuleId) || null);
         }
 
         const exerciseList = await fetchExerciseContent();
