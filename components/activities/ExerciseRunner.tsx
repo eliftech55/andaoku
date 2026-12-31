@@ -132,6 +132,7 @@ const FLASH_WORD_COUNTS = [3, 4, 5, 6, 7];
 const WORD_MEMORY_DURATIONS = [10000, 9000, 8500, 8000, 7500];
 const WORD_MEMORY_COUNTS = [3, 3, 4, 4, 5];
 const WORD_MEMORY_TIME_LIMITS = [75, 60, 100, 75, 100];
+const POINT_TRACKING_DURATIONS = [30, 45, 90, 60, 45];
 const EXERCISE_ROUND_COUNT = 5;
 const MEMORY_PALACE_SHAPES = ["▲", "●", "■", "◆", "⬟", "♥", "★"];
 const MEMORY_PALACE_LEVELS = [
@@ -190,7 +191,7 @@ function CursorTrackingGame({ level, durationSeconds, onComplete }: CursorTracki
       const motionProgress = progress <= startDelay
         ? 0
         : (progress - startDelay) / (1 - startDelay);
-      const easedProgress = motionProgress * motionProgress * 0.82;
+      const easedProgress = motionProgress * motionProgress * 0.48;
       return {
         x: 380 + Math.sin(easedProgress * Math.PI * 6) * 340,
         // Keep the route large while starting and moving slowly at level 3.
@@ -354,7 +355,7 @@ export function ExerciseRunner({ activity, onComplete, nextActivityHref, showPro
   const schulteGridSize = Math.min(6, Math.max(3, activity.level || 1) + 2);
   const levelIndex = Math.min(5, Math.max(1, activity.level || 1)) - 1;
   const durationLimit = kind === "point_tracking"
-    ? 15
+    ? POINT_TRACKING_DURATIONS[levelIndex]
     : kind === "matching_cards"
     ? 75
     : kind === "word_memory"
