@@ -764,6 +764,17 @@ export async function getUserClassMemberships(userId: string): Promise<ClassMemb
   }
 }
 
+export async function getUserClasses(userId: string): Promise<ClassItem[]> {
+  const memberships = await getUserClassMemberships(userId);
+  const classes = await Promise.all(
+    memberships.map(async (membership) => {
+      const snapshot = await getDoc(doc(db, "classes", membership.classId));
+      return snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() } as ClassItem) : null;
+    })
+  );
+  return classes.filter((item): item is ClassItem => Boolean(item && item.status === "active"));
+}
+
 export async function getStudentClassByCode(userId: string, classCode: string): Promise<ClassItem | null> {
   const memberships = await getUserClassMemberships(userId);
   const normalizedCode = classCode.trim().toUpperCase();

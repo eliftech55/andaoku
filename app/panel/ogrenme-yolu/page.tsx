@@ -25,7 +25,7 @@ import {
   Eye,
 } from "lucide-react";
 import { fetchActivities, fetchAllModules, fetchPassages } from "@/lib/services/contentService";
-import { getAssignmentsForStudent, getUserClassMemberships, getUserProgressList } from "@/lib/firebase/firestore";
+import { getAssignmentsForStudent, getUserClasses, getUserProgressList } from "@/lib/firebase/firestore";
 import { getAssignedModules, getModuleCompletionScore, isModuleUnlocked } from "@/lib/services/moduleScoring";
 import type { Activity as LearningActivity, ExerciseKind, LearningModule, ReadingPassage, UserProgress } from "@/lib/types";
 import { AVAILABLE_EXERCISE_KINDS } from "@/lib/services/exerciseCatalog";
@@ -79,19 +79,20 @@ export default function OgrenmeYoluPage() {
     async function loadData() {
       const uid = user?.uid || profile?.uid || "demo-learner-123";
       try {
-        const [mods, progs, activityList, passageList, assignments, memberships] = await Promise.all([
-          fetchAllModules(),
+        const [studentClasses, assignments, progs, activityList] = await Promise.all([
+          getUserClasses(uid),
+          getAssignmentsForStudent(uid),
           getUserProgressList(uid),
           fetchActivities(),
-          fetchPassages(),
-          getAssignmentsForStudent(uid),
-          getUserClassMemberships(uid),
+        ]);
+        const learnerLevel = studentClasses[0]?.educationLevel || "high";
+        const [mods, passageList] = await Promise.all([
+          fetchAllModules(learnerLevel),
+          fetchPassages(learnerLevel),
         ]);
         const moduleAssignments = assignments.filter((assignment) => assignment.assignmentType === "module");
         const assignedIds = new Set(moduleAssignments.map((assignment) => assignment.targetId));
-        const visibleModules = memberships.length > 0
-          ? getAssignedModules(mods, assignedIds)
-          : mods;
+        const visibleModules = studentClasses.length > 0 ? getAssignedModules(mods, assignedIds) : mods;
         setModules(visibleModules.sort((left, right) => left.order - right.order));
         setProgressList(progs);
         setActivities(activityList);

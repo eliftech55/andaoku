@@ -62,6 +62,12 @@ const labels: Record<EducationLevel, string> = {
   adult: "Yetişkin",
 };
 
+const classColors: Record<"primary" | "middle" | "high", string> = {
+  primary: "border-amber-300 bg-amber-50",
+  middle: "border-sky-300 bg-sky-50",
+  high: "border-violet-300 bg-violet-50",
+};
+
 type AssignmentStudentProgress = {
   member: ClassMembership;
   status: "not_started" | "in_progress" | "completed";
@@ -167,11 +173,16 @@ export function TeacherDashboard() {
     dueAt: "",
   });
   const current = classes.find((item) => item.id === classId);
+  const currentEducationLevel = current?.educationLevel;
   const currentTasks = assignments.filter(
     (item) => item.classId === classId && item.status === "active",
   );
   const matchingPassages = passages.filter(
-    (item) => item.difficulty === taskForm.difficulty,
+    (item) =>
+      item.difficulty === taskForm.difficulty &&
+      (!currentEducationLevel ||
+        item.educationLevel === currentEducationLevel ||
+        item.educationLevels.includes(currentEducationLevel)),
   );
   const exerciseOptions = buildExerciseAssignmentOptions(activities, modules);
   const filteredContentPackages = contentPackages.filter(({ passage }) => {
@@ -181,7 +192,10 @@ export function TeacherDashboard() {
         .toLocaleLowerCase("tr-TR")
         .includes(search);
     const matchesDifficulty = contentDifficultyFilter === "all" || passage.difficulty === contentDifficultyFilter;
-    return matchesSearch && matchesDifficulty;
+    const matchesClassLevel = !currentEducationLevel ||
+      passage.educationLevel === currentEducationLevel ||
+      passage.educationLevels.includes(currentEducationLevel);
+    return matchesSearch && matchesDifficulty && matchesClassLevel;
   }).sort((left, right) => {
     const comparison = left.passage.title.localeCompare(right.passage.title, "tr-TR");
     return contentSort === "asc" ? comparison : -comparison;
@@ -193,7 +207,9 @@ export function TeacherDashboard() {
         : passages
       : taskForm.type === "exercise"
         ? exerciseOptions
-        : modules;
+        : currentEducationLevel
+          ? modules.filter((module) => !module.educationLevel || module.educationLevel === currentEducationLevel)
+          : modules;
   const load = async () => {
     if (!teacherId) return;
     const [c, a, content, x, m] = await Promise.all([
@@ -739,9 +755,7 @@ export function TeacherDashboard() {
         {classes.map((c) => (
           <Card
             key={c.id}
-            className={
-              c.id === classId ? "border-amber-400" : "border-sage-200"
-            }
+            className={`${classColors[c.educationLevel as "primary" | "middle" | "high"] || "border-sage-200 bg-white"} ${c.id === classId ? "ring-2 ring-amber-400" : ""}`}
           >
             <CardContent className="p-4">
               <button
@@ -772,7 +786,7 @@ export function TeacherDashboard() {
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-charcoal-muted">
-                  {labels[c.educationLevel]}
+                  Sınıf türü: {labels[c.educationLevel]}
                 </p>
               </button>{" "}
               <div className="mt-2 flex justify-end">
@@ -1095,9 +1109,9 @@ export function TeacherDashboard() {
               })
             }
           >
-            {Object.entries(labels).map(([k, v]) => (
+            {(["primary", "middle", "high"] as const).map((k) => (
               <option key={k} value={k}>
-                {v}
+                {labels[k]}
               </option>
             ))}
           </select>

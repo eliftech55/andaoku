@@ -106,7 +106,7 @@ export async function signUpUser(
   email: string,
   pass: string,
   displayName: string,
-  educationLevel: EducationLevel = "middle",
+  educationLevel: EducationLevel = "high",
   role: UserRole = "learner"
 ) {
   if (!isFirebaseConfigured) {

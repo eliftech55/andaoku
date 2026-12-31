@@ -19,7 +19,7 @@ export default function KayitPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
-  const [educationLevel, setEducationLevel] = useState<EducationLevel>("middle");
+  const [educationLevel, setEducationLevel] = useState<EducationLevel>("high");
   const [role, setRole] = useState<UserRole>("learner");
   const [kvkkAccepted, setKvkkAccepted] = useState(false);
   const [parentConsent, setParentConsent] = useState(false);
@@ -58,7 +58,8 @@ export default function KayitPage() {
 
     setIsLoading(true);
     const fullName = `${firstName.trim()} ${lastName.trim()}`;
-    const { success, error } = await signup(email, password, fullName, educationLevel, role);
+    const effectiveEducationLevel = role === "learner" ? "high" : educationLevel;
+    const { success, error } = await signup(email, password, fullName, effectiveEducationLevel, role);
     setIsLoading(false);
 
     if (success) {

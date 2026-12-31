@@ -34,14 +34,16 @@ import {
   getStudentPlacementQuestions,
 } from "./placementExamService";
 
-export async function fetchAllModules(): Promise<LearningModule[]> {
+export async function fetchAllModules(level?: EducationLevel): Promise<LearningModule[]> {
   try {
     const list = await getLearningModulesFirestore();
-    if (list && list.length > 0) return list.filter((module) => module.status === "published");
+    if (list && list.length > 0) {
+      return list.filter((module) => module.status === "published" && (!level || !module.educationLevel || module.educationLevel === level));
+    }
   } catch (e) {
     console.warn("Firestore'dan modüller alınamadı, başlangıç paketi kullanılıyor.");
   }
-  return SEED_MODULES;
+  return SEED_MODULES.filter((module) => !level || !module.educationLevel || module.educationLevel === level);
 }
 
 export async function fetchPassages(
