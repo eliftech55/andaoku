@@ -19,6 +19,8 @@ import {
   fetchPassageById,
   fetchQuestionsForPassage,
   fetchAllModules,
+  fetchPassages,
+  buildFallbackModuleActivities,
 } from "@/lib/services/contentService";
 import { getUserClasses, getUserProgressList, saveAssignmentSubmission } from "@/lib/firebase/firestore";
 import { useAuth } from "@/contexts/AuthContext";
@@ -111,14 +113,19 @@ function OkumaLaboratuvariContent() {
         const activityList = moduleId ? await fetchActivities(moduleId) : [];
         const moduleList = moduleId ? await fetchAllModules(learnerLevel) : [];
         const module = moduleList.find((item) => item.id === moduleId) || null;
+        const moduleActivityList = module
+          ? [...activityList, ...buildFallbackModuleActivities(module)].filter(
+              (activity, index, all) => all.findIndex((candidate) => candidate.id === activity.id) === index,
+            )
+          : activityList;
         const progressList = moduleId && currentUserId
           ? await getUserProgressList(currentUserId)
           : [];
-        const activity = activityList.find((item) => item.id === activityId) || null;
+        const activity = moduleActivityList.find((item) => item.id === activityId) || null;
         if (active) setSelectedActivity(activity);
         if (active) {
           setModuleActivities(
-            activityList.filter(
+            moduleActivityList.filter(
               (item) =>
                 item.status === "published" &&
                 !isVisualAttentionMatrix(item) &&
@@ -134,9 +141,11 @@ function OkumaLaboratuvariContent() {
         }
 
         const exerciseList = await fetchExerciseContent();
-        const list = exerciseList
+        const exercisePassages = exerciseList
           .map((content) => content.passage)
           .filter((passage) => (passage.educationLevel || passage.educationLevels[0]) === learnerLevel);
+        const passageList = await fetchPassages(learnerLevel);
+        const list = exercisePassages.length ? exercisePassages : passageList;
         const hasRequestedContent = Boolean(activityId || searchParams.get("passageId"));
         const eligiblePassages = !user && !profile
           ? list.filter((passage) => passage.difficulty === "beginner")
@@ -193,7 +202,7 @@ function OkumaLaboratuvariContent() {
         }
         setQuestionsLoading(true);
         const exerciseContent = exerciseList.find((content) => content.passage.id === target.id);
-        const configuredQuestionIds = activityList.find(
+        const configuredQuestionIds = moduleActivityList.find(
           (item) => item.contentConfig.passageId === target.id
         )?.assessmentConfig?.questionIds || activity?.assessmentConfig?.questionIds;
         const accessToken = user ? await user.getIdToken() : undefined;

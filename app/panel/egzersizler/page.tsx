@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAssignmentsForStudent, getUserClassMemberships, getUserExerciseAttempts, getUserProgressList } from "@/lib/firebase/firestore";
-import { fetchActivities, fetchAllModules } from "@/lib/services/contentService";
+import { buildFallbackModuleActivities, fetchActivities, fetchAllModules } from "@/lib/services/contentService";
 import { isExerciseAvailable, isExerciseLevelUnlocked, isModuleUnlocked } from "@/lib/services/moduleScoring";
 import { ExerciseAttempt, ExerciseKind, Activity, LearningModule, UserProgress } from "@/lib/types";
 import { BookOpen, CheckCircle2, Eye, Lock, Play } from "lucide-react";
@@ -87,7 +87,13 @@ export default function StudentExercisesPage() {
         setModules(memberships.length > 0
           ? moduleList.filter((module) => assignedModules.has(module.id))
           : moduleList);
-        setActivities(activityList.filter((activity) => activity.level !== undefined));
+        const fallbackActivities = moduleList.flatMap((module) => buildFallbackModuleActivities(module));
+        const availableActivities = activityList.filter((activity) => activity.level !== undefined);
+        setActivities(
+          [...availableActivities, ...fallbackActivities].filter(
+            (activity, index, all) => all.findIndex((candidate) => candidate.id === activity.id) === index,
+          ),
+        );
         setAttempts(attemptList);
         setProgress(progressList);
         setAssignedModuleIds(assignedModules);
@@ -133,7 +139,11 @@ export default function StudentExercisesPage() {
       {modules.length === 0 && !error && <Card><CardContent className="p-6 text-sm text-charcoal-muted">Öğretmeniniz henüz modül atamadı.</CardContent></Card>}
       {modules.map((module) => {
         const moduleUnlocked = assignedModuleIds.has(module.id) || isModuleUnlocked(module, modules, progress);
-        const exerciseKinds = (module.exerciseTypes || []).filter((kind) => AVAILABLE_EXERCISE_KINDS.includes(kind));
+        const moduleActivityTypes = activities
+          .filter((activity) => activity.moduleId === module.id)
+          .map((activity) => activity.type as ExerciseKind);
+        const exerciseKinds = (module.exerciseTypes?.length ? module.exerciseTypes : moduleActivityTypes)
+          .filter((kind, index, kinds) => AVAILABLE_EXERCISE_KINDS.includes(kind) && kinds.indexOf(kind) === index);
         const assignedLevels = module.exerciseLevels || {};
         const moduleActivities = activities
           .filter(

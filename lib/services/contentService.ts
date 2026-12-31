@@ -28,6 +28,11 @@ import {
   DifficultyLevel,
 } from "../types";
 import {
+  BUILT_IN_EXERCISE_DEFINITIONS,
+  EXERCISE_KINDS_BY_DIFFICULTY,
+  EXERCISE_LEVELS,
+} from "./exerciseCatalog";
+import {
   getAllPlacementExams,
   getPublishedPlacementPackages,
   getPlacementPassageById,
@@ -170,6 +175,37 @@ export async function fetchActivities(moduleId?: string): Promise<Activity[]> {
     return SEED_ACTIVITIES.filter((a) => a.moduleId === moduleId);
   }
   return SEED_ACTIVITIES;
+}
+
+export function buildFallbackModuleActivities(module: LearningModule): Activity[] {
+  const kinds = module.exerciseTypes?.length
+    ? module.exerciseTypes
+    : EXERCISE_KINDS_BY_DIFFICULTY[module.difficulty];
+  const now = new Date().toISOString();
+
+  return kinds.flatMap((kind) => {
+    const levels = module.exerciseLevels?.[kind] || [...EXERCISE_LEVELS];
+    return BUILT_IN_EXERCISE_DEFINITIONS
+      .filter((definition) => definition.kind === kind && levels.includes(definition.level))
+      .map((definition) => ({
+        id: `${module.id}-${definition.id}`,
+        moduleId: module.id,
+        title: definition.title,
+        type: definition.kind,
+        level: definition.level,
+        description: definition.description,
+        targetSkills: module.targetSkills,
+        difficulty: module.difficulty,
+        ageGroups: ["all"],
+        educationLevels: ["primary", "middle", "high", "university", "adult"],
+        instructions: definition.instructions,
+        contentConfig: { ...definition.config, exerciseKind: definition.kind },
+        completionRules: {},
+        status: "published" as const,
+        createdAt: definition.createdAt || now,
+        updatedAt: now,
+      } satisfies Activity));
+  });
 }
 
 export async function fetchActivityById(id: string): Promise<Activity | null> {

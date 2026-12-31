@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getAssignmentsForStudent, getUserClassMemberships, getUserExerciseAttempts, getUserProgressList, saveAssignmentSubmission, saveExerciseAttempt } from "@/lib/firebase/firestore";
-import { fetchActivities, fetchActivityById, fetchAllModules } from "@/lib/services/contentService";
+import { buildFallbackModuleActivities, fetchActivities, fetchActivityById, fetchAllModules } from "@/lib/services/contentService";
 import { isExerciseLevelUnlocked, isModuleUnlocked } from "@/lib/services/moduleScoring";
 import { Activity, ExerciseAttempt, ExerciseKind, LearningModule } from "@/lib/types";
 import { ArrowLeft, Lock } from "lucide-react";
@@ -41,7 +41,7 @@ export default function RunExercisePage() {
     let active = true;
     async function load() {
       try {
-        const [loadedActivity, modules, attemptList, progressList, allActivities, assignments, memberships] = await Promise.all([
+        const [fetchedActivity, modules, attemptList, progressList, fetchedActivities, assignments, memberships] = await Promise.all([
           fetchActivityById(params.activityId),
           fetchAllModules(),
           getUserExerciseAttempts(userId),
@@ -51,6 +51,11 @@ export default function RunExercisePage() {
           getUserClassMemberships(userId),
         ]);
         if (!active) return;
+        const fallbackActivities = modules.flatMap((item) => buildFallbackModuleActivities(item));
+        const allActivities = [...fetchedActivities, ...fallbackActivities].filter(
+          (item, index, all) => all.findIndex((candidate) => candidate.id === item.id) === index,
+        );
+        const loadedActivity = fetchedActivity || allActivities.find((item) => item.id === params.activityId) || null;
         if (!loadedActivity || !EXERCISE_KINDS.includes(loadedActivity.type as ExerciseKind) || !loadedActivity.level) {
           setError("Bu egzersiz bulunamadı veya artık yayımlanmıyor.");
           return;
