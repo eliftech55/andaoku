@@ -84,9 +84,6 @@ export function Footer() {
                 </span>
               </li>
             </ul>
-            <div className="rounded-xl border border-sage-200 bg-white/70 p-3 text-[11px] text-charcoal-muted leading-tight">
-              <span className="font-semibold text-brand-900">Bilimsel Hatırlatma:</span> Ham hız ölçümleri metin zorluğuna göre değişir; okuduğunu anlama ile birlikte değerlendirilmelidir.
-            </div>
           </div>
         </div>
 

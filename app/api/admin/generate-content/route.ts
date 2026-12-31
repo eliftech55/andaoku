@@ -245,10 +245,18 @@ export async function POST(request: NextRequest) {
     }
     const input = inputResult.data;
     const google = new GoogleGenAI({ apiKey });
-    try {
-      const interaction = await google.interactions.create(
+    const models = Array.from(new Set([
+      process.env.GEMINI_MODEL || "gemini-3.8-flash",
+      "gemini-2.5-flash",
+    ]));
+    let interaction;
+    let lastCapacityError: unknown;
+
+    for (const model of models) {
+      try {
+        interaction = await google.interactions.create(
         {
-          model: "gemini-3.8-flash",
+          model,
           background: true,
           store: true,
           system_instruction:
@@ -269,26 +277,34 @@ Türkçe, özgün bir okuma-anlama paketi oluştur. Tek bir tutarlı başlık, k
           signal: AbortSignal.timeout(20000),
           retries: { strategy: "none" },
         }
-      );
-      return NextResponse.json(
-        { interactionId: interaction.id },
-        { status: 202, headers: { "Cache-Control": "no-store" } }
-      );
-    } catch (error) {
-      if (isQuotaExceededError(error)) {
-        return NextResponse.json(
-          { error: "Gemini günlük ücretsiz kullanım kotası doldu. Daha sonra yeniden deneyin veya Google AI Studio planınızı yükseltin." },
-          { status: 429 }
         );
-      }
-      if (!isModelCapacityError(error)) throw error;
+        break;
+      } catch (error) {
+        if (isQuotaExceededError(error)) {
+          return NextResponse.json(
+            { error: "Gemini günlük ücretsiz kullanım kotası doldu. Daha sonra yeniden deneyin veya Google AI Studio planınızı yükseltin." },
+            { status: 429 }
+          );
+        }
+        if (!isModelCapacityError(error)) throw error;
 
-      console.error("Gemini modeli şu anda yoğun:", error);
+        lastCapacityError = error;
+        console.error(`Gemini modeli şu anda yoğun (${model}), sonraki model deneniyor:`, error);
+      }
+    }
+
+    if (!interaction) {
+      console.error("Tüm Gemini modelleri şu anda yoğun:", lastCapacityError);
       return NextResponse.json(
         { error: "Gemini şu anda yoğun. Lütfen birkaç dakika sonra tekrar deneyin." },
         { status: 503 }
       );
     }
+
+    return NextResponse.json(
+      { interactionId: interaction.id },
+      { status: 202, headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     console.error("Yapay zekâ içerik oluşturma hatası:", error);
     if (isTimeoutError(error)) {

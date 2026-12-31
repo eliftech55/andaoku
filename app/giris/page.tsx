@@ -7,15 +7,13 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/modal";
-import { LogIn, Lock, Mail, AlertCircle, Sparkles } from "lucide-react";
+import { LogIn, Lock, Mail, AlertCircle } from "lucide-react";
 import { resetPassword } from "@/lib/firebase/auth";
-import { UserRole } from "@/lib/types";
 
 export default function GirisPage() {
   const router = useRouter();
-  const { login, switchDemoRole } = useAuth();
+  const { login } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -63,19 +61,6 @@ export default function GirisPage() {
         success: false,
         message: res.error || "Sıfırlama bağlantısı gönderilemedi.",
       });
-    }
-  };
-
-  const handleQuickDemoLogin = (role: UserRole) => {
-    switchDemoRole(role);
-    if (role === "teacher") {
-      router.push("/ogretmen");
-    } else if (role === "admin" || role === "content_manager") {
-      router.push("/yonetim");
-    } else if (role === "researcher") {
-      router.push("/yonetim/arastirma");
-    } else {
-      router.push("/panel");
     }
   };
 
@@ -166,33 +151,6 @@ export default function GirisPage() {
           Öğrenciyseniz sınıf koduyla giriş yapın
         </Link>
 
-        {/* HIZLI TEST / İNCELEME GİRİŞİ */}
-        <div className="p-4 rounded-2xl bg-ivory-warm border border-sage-200 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-charcoal flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-              Hızlı Rol İnceleme (Demo Modu)
-            </span>
-            <Badge variant="secondary" className="text-[10px]">Geliştirici & Jüri</Badge>
-          </div>
-          <p className="text-[11px] text-charcoal-muted leading-tight">
-            Firebase Console yapılandırması öncesinde platformdaki farklı kullanıcı yetkilerini test etmek için tek tıkla oturum açabilirsiniz:
-          </p>
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <Button size="sm" variant="outline" onClick={() => handleQuickDemoLogin("learner")} className="text-xs justify-start">
-              🎓 Öğrenci Girişi
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => handleQuickDemoLogin("teacher")} className="text-xs justify-start">
-              👨‍🏫 Öğretmen Girişi
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => handleQuickDemoLogin("content_manager")} className="text-xs justify-start">
-              ✍️ İçerik Editörü
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => handleQuickDemoLogin("admin")} className="text-xs justify-start">
-              🛡️ Yönetici Girişi
-            </Button>
-          </div>
-        </div>
       </div>
 
       {/* Parola Sıfırlama Modalı */}
