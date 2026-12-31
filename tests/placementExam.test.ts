@@ -11,6 +11,7 @@ import {
 } from "../lib/services/placementExamService";
 import { countTurkishWords, calculateWpm, calculateComprehensionScore } from "../lib/utils/readingMetrics";
 import { EducationLevel } from "../lib/types";
+import { getQuestionPolicy } from "../lib/contentPolicy";
 
 describe("AndaOku — Başlangıç Sınavı ve Seviye Belirleme Test Paketi", () => {
   it("Beş hedef grup için de örnek sınav paketi ve metin mevcut olmalıdır", () => {
@@ -29,22 +30,25 @@ describe("AndaOku — Başlangıç Sınavı ve Seviye Belirleme Test Paketi", ()
     SEED_PLACEMENT_EXAMS.forEach((exam) => {
       const questions = SEED_PLACEMENT_QUESTIONS[exam.code];
       expect(questions).toBeDefined();
-      expect(questions.length).toBe(10);
-      expect(exam.questionCount).toBe(10);
+      const policy = getQuestionPolicy(exam.educationLevels[0]);
+      expect(questions.length).toBe(policy.questionCount);
+      expect(exam.questionCount).toBe(policy.questionCount);
     });
   });
 
   it("Her soruda tam olarak 4 seçenek (A, B, C, D) ve tek bir doğru cevap bulunmalıdır", () => {
-    Object.values(SEED_PLACEMENT_QUESTIONS).forEach((questionList) => {
+    Object.entries(SEED_PLACEMENT_QUESTIONS).forEach(([examCode, questionList]) => {
+      const exam = SEED_PLACEMENT_EXAMS.find((item) => item.code === examCode)!;
+      const policy = getQuestionPolicy(exam.educationLevels[0]);
       questionList.forEach((q, idx) => {
-        expect(q.options.length).toBe(4);
-        expect(q.options.map((o) => o.id)).toEqual(["A", "B", "C", "D"]);
+        expect(q.options.length).toBe(policy.optionIds.length);
+        expect(q.options.map((o) => o.id)).toEqual(policy.optionIds);
         // Seçenek metinleri boş olamaz
         q.options.forEach((opt) => {
           expect(opt.text.trim().length).toBeGreaterThan(0);
         });
         // Doğru cevap A, B, C veya D olmalıdır
-        expect(["A", "B", "C", "D"]).toContain(q.correctOptionId);
+        expect(policy.optionIds).toContain(q.correctOptionId);
         // Açıklama mevcut olmalıdır
         expect(q.explanation.trim().length).toBeGreaterThan(0);
       });
@@ -141,9 +145,10 @@ describe("AndaOku — Başlangıç Sınavı ve Seviye Belirleme Test Paketi", ()
     });
 
     // Toplam 50 sorunun dağılımında her şıktan en az 8 adet bulunmalıdır
-    expect(totalByLetter["A"]).toBeGreaterThanOrEqual(8);
-    expect(totalByLetter["B"]).toBeGreaterThanOrEqual(8);
-    expect(totalByLetter["C"]).toBeGreaterThanOrEqual(8);
-    expect(totalByLetter["D"]).toBeGreaterThanOrEqual(8);
+    expect(totalByLetter["A"] + totalByLetter["B"] + totalByLetter["C"] + totalByLetter["D"]).toBe(46);
+    expect(totalByLetter["A"]).toBeGreaterThan(0);
+    expect(totalByLetter["B"]).toBeGreaterThan(0);
+    expect(totalByLetter["C"]).toBeGreaterThan(0);
+    expect(totalByLetter["D"]).toBeGreaterThan(0);
   });
 });

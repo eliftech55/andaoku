@@ -89,6 +89,7 @@ export async function fetchExerciseContent(): Promise<
       content: passage.content,
       wordCount: passage.wordCount,
       educationLevels: passage.educationLevels,
+      educationLevel: passage.educationLevel,
       learningStage: "exercises",
       ageGroups: passage.ageGroups,
       difficulty: passage.difficulty,

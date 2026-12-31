@@ -10,8 +10,7 @@ const validSubmission = {
   genre: "bilgilendirici" as const,
   difficulty: "beginner" as const,
   educationLevel: "middle" as const,
-  questions: [
-    {
+  questions: Array.from({ length: 10 }, () => ({
       questionText: "Öğrenciler bahçede ne yaptı?",
       questionType: "acik_bilgi" as const,
       options: [
@@ -22,12 +21,11 @@ const validSubmission = {
       ],
       correctOptionId: "A" as const,
       explanation: "Metinde öğrencilerin sebze yetiştirdiği belirtiliyor.",
-    },
-  ],
+    })),
 };
 
 describe("teacher content submissions", () => {
-  it("requires four distinct options and a valid answer", () => {
+  it("requires distinct options and the level-specific question count", () => {
     const invalid = structuredClone(validSubmission);
     invalid.questions[0].options[3].id = "A";
 

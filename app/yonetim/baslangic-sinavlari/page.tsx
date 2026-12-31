@@ -11,6 +11,7 @@ import {
   DifficultyLevel,
   ContentStatus,
   PlacementQuestionCategory,
+  TextEducationLevel,
 } from "@/lib/types";
 import {
   getPlacementExamsFromDatabase,
@@ -21,6 +22,7 @@ import {
 } from "@/lib/services/placementExamService";
 import { countTurkishWords, formatDuration } from "@/lib/utils/readingMetrics";
 import { generatedContentSchema } from "@/lib/validation/generatedContent";
+import { getQuestionPolicy } from "@/lib/contentPolicy";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -130,19 +132,14 @@ export default function BaslangicSinavlariYonetimPage() {
     });
   }, [contentDifficultyFilter, contentSearch, contentSort, contentStatusFilter, exams]);
 
-  const createEmptyQuestion = (examCode: string, order: number): PlacementQuestion => ({
+  const createEmptyQuestion = (examCode: string, order: number, level: EducationLevel = formEducationLevels[0] || "middle"): PlacementQuestion => ({
     id: `q-${examCode}-${Date.now()}-${order}`,
     examId: examCode,
     examVersion: 1,
     passageVersion: 1,
     questionText: "",
     questionType: "acik_bilgi",
-    options: [
-      { id: "A", text: "" },
-      { id: "B", text: "" },
-      { id: "C", text: "" },
-      { id: "D", text: "" },
-    ],
+    options: getQuestionPolicy(level).optionIds.map((id) => ({ id, text: "" })),
     correctOptionId: "A",
     explanation: "",
     points: 10,
@@ -265,7 +262,7 @@ export default function BaslangicSinavlariYonetimPage() {
       for (let attempt = 0; attempt < MAX_GENERATION_POLL_ATTEMPTS; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, GENERATION_POLL_INTERVAL_MS));
         const statusResponse = await fetch(
-          `/api/admin/generate-content?interactionId=${encodeURIComponent(responseBody.interactionId)}`,
+          `/api/admin/generate-content?interactionId=${encodeURIComponent(responseBody.interactionId)}&educationLevel=${encodeURIComponent(formEducationLevels[0])}`,
           {
             headers: { Authorization: `Bearer ${idToken}` },
             cache: "no-store",
@@ -426,10 +423,11 @@ export default function BaslangicSinavlariYonetimPage() {
     if (!formPassageTitle.trim()) errors.push("Metin başlığı boş olamaz.");
     if (!formPassageContent.trim()) errors.push("Metin içeriği boş olamaz.");
 
-    if (formQuestions.length < 1 || formQuestions.length > 10) {
+    const questionPolicy = getQuestionPolicy(formEducationLevels[0] || "middle");
+    if (formQuestions.length !== questionPolicy.questionCount) {
       errors.push(`Sınavda 1 ile 10 arasında soru bulunmalıdır. Mevcut: ${formQuestions.length}`);
     }
-    if (hasGeneratedContent && formQuestions.length !== 10) {
+    if (hasGeneratedContent && formQuestions.length !== questionPolicy.questionCount) {
       errors.push("Yapay zekâ taslağı onaylanmadan önce 10 sorunun tamamı bulunmalıdır.");
     }
 
@@ -442,7 +440,7 @@ export default function BaslangicSinavlariYonetimPage() {
           errors.push(`Soru ${idx + 1}: ${opt.id} seçeneği boş bırakılamaz.`);
         }
       });
-      if (!["A", "B", "C", "D"].includes(q.correctOptionId)) {
+      if (!q.options.some((option) => option.id === q.correctOptionId)) {
         errors.push(`Soru ${idx + 1}: Geçerli bir doğru cevap (A, B, C veya D) seçilmelidir.`);
       }
     });
@@ -452,7 +450,7 @@ export default function BaslangicSinavlariYonetimPage() {
   };
 
   const addQuestion = () => {
-    if (formQuestions.length >= 10) return;
+    if (formQuestions.length >= getQuestionPolicy(formEducationLevels[0] || "middle").questionCount) return;
     setFormQuestions((questions) => [
       ...questions,
       createEmptyQuestion(formExamCode, questions.length + 1),
@@ -485,6 +483,7 @@ export default function BaslangicSinavlariYonetimPage() {
       content: formPassageContent,
       wordCount,
       educationLevels: formEducationLevels,
+      educationLevel: formEducationLevels[0] as TextEducationLevel,
       difficulty: formDifficulty,
       ageGroups: ["all"],
       genre: formGenre,
@@ -502,6 +501,7 @@ export default function BaslangicSinavlariYonetimPage() {
       title: formExamTitle,
       description: formDescription,
       educationLevels: formEducationLevels,
+      educationLevel: formEducationLevels[0] as TextEducationLevel,
       difficulty: formDifficulty,
       ageGroups: ["all"],
       targetSkills: ["ana_fikir", "cikarim_yapma", "acik_bilgi"],
@@ -815,6 +815,26 @@ export default function BaslangicSinavlariYonetimPage() {
                 </select>
               </div>
               <div>
+                <label className="font-semibold block mb-1">Eğitim kademesi</label>
+                <select
+                  value={formEducationLevels[0] || "middle"}
+                  onChange={(e) => {
+                    const level = e.target.value as EducationLevel;
+                    setFormEducationLevels([level]);
+                    setFormQuestions((questions) => questions.map((question) => ({
+                      ...question,
+                      options: getQuestionPolicy(level).optionIds.map((id, index) => ({ id, text: question.options[index]?.text || "" })),
+                      correctOptionId: getQuestionPolicy(level).optionIds.includes(question.correctOptionId as never) ? question.correctOptionId : "A",
+                    })));
+                  }}
+                  className="w-full p-2 rounded-xl border border-sage-200 bg-white"
+                >
+                  <option value="primary">İlkokul</option>
+                  <option value="middle">Ortaokul</option>
+                  <option value="high">Lise (genel)</option>
+                </select>
+              </div>
+              <div>
                 <label className="font-semibold block mb-1">Konu</label>
                 <input
                   type="text"
@@ -899,10 +919,10 @@ export default function BaslangicSinavlariYonetimPage() {
           <div className="p-4 rounded-2xl bg-ivory-warm border border-sage-200 space-y-4">
             <div className="flex items-center justify-between">
               <h4 className="font-bold text-charcoal text-sm flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-amber-600" /> Soru Bankası ({formQuestions.length}/10)
+                <CheckCircle2 className="h-4 w-4 text-amber-600" /> Soru Bankası ({formQuestions.length}/{getQuestionPolicy(formEducationLevels[0] || "middle").questionCount})
               </h4>
               <span className="text-xs text-charcoal-muted">
-                1-10 soru ekleyin. Her soruda 4 seçenek (A, B, C, D) ve 1 doğru cevap zorunludur.
+                {getQuestionPolicy(formEducationLevels[0] || "middle").questionCount} soru ekleyin. Her soruda {getQuestionPolicy(formEducationLevels[0] || "middle").optionIds.length} seçenek ve 1 doğru cevap zorunludur.
               </span>
             </div>
 
@@ -927,7 +947,7 @@ export default function BaslangicSinavlariYonetimPage() {
                 size="sm"
                 variant="outline"
                 onClick={addQuestion}
-                disabled={formQuestions.length >= 10}
+                disabled={formQuestions.length >= getQuestionPolicy(formEducationLevels[0] || "middle").questionCount}
               >
                 <Plus className="mr-1 h-3.5 w-3.5" /> Soru Ekle
               </Button>

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { DifficultyLevel, EducationLevel, PlacementQuestionCategory } from "@/lib/types";
 import { teacherContentSubmissionSchema, TeacherContentSubmissionInput } from "@/lib/validation/teacherContentSubmission";
+import { getQuestionPolicy } from "@/lib/contentPolicy";
 import { Plus, Trash2 } from "lucide-react";
 
 interface TeacherContentSubmissionFormProps {
@@ -15,7 +16,6 @@ interface TeacherContentSubmissionFormProps {
   onSubmitted: (title: string) => void;
 }
 
-const optionIds = ["A", "B", "C", "D"] as const;
 const questionTypes: { value: PlacementQuestionCategory; label: string }[] = [
   { value: "acik_bilgi", label: "Açık bilgi" },
   { value: "ana_fikir", label: "Ana fikir" },
@@ -25,7 +25,8 @@ const questionTypes: { value: PlacementQuestionCategory; label: string }[] = [
   { value: "yazar_amaci", label: "Yazarın amacı" },
 ];
 
-function createQuestion(): TeacherContentSubmissionInput["questions"][number] {
+function createQuestion(educationLevel: EducationLevel): TeacherContentSubmissionInput["questions"][number] {
+  const optionIds = getQuestionPolicy(educationLevel).optionIds;
   return {
     questionText: "",
     questionType: "acik_bilgi",
@@ -44,7 +45,7 @@ function createForm(educationLevel: EducationLevel): TeacherContentSubmissionInp
     genre: "bilgilendirici",
     difficulty: "beginner",
     educationLevel,
-    questions: [createQuestion()],
+    questions: Array.from({ length: getQuestionPolicy(educationLevel).questionCount }, () => createQuestion(educationLevel)),
   };
 }
 
@@ -170,7 +171,10 @@ export function TeacherContentSubmissionForm({
           </label>
           <label className="space-y-1 text-sm font-medium text-charcoal">
             Eğitim kademesi
-            <select className="w-full rounded-lg border border-sage-200 p-2 text-sm font-normal" value={form.educationLevel} onChange={(event) => setForm({ ...form, educationLevel: event.target.value as EducationLevel })}>
+            <select className="w-full rounded-lg border border-sage-200 p-2 text-sm font-normal" value={form.educationLevel} onChange={(event) => {
+              const level = event.target.value as EducationLevel;
+              setForm({ ...form, educationLevel: level, questions: Array.from({ length: getQuestionPolicy(level).questionCount }, () => createQuestion(level)) });
+            }}>
               <option value="primary">İlkokul</option>
               <option value="middle">Ortaokul</option>
               <option value="high">Lise</option>
@@ -188,8 +192,8 @@ export function TeacherContentSubmissionForm({
 
         <section className="space-y-4">
           <header className="flex items-center justify-between border-b border-sage-200 pb-2">
-            <h3 className="font-semibold text-charcoal">Test soruları ({form.questions.length}/10)</h3>
-            <Button size="sm" variant="outline" disabled={form.questions.length >= 10} onClick={() => setForm({ ...form, questions: [...form.questions, createQuestion()] })}>
+            <h3 className="font-semibold text-charcoal">Test soruları ({form.questions.length}/{getQuestionPolicy(form.educationLevel).questionCount})</h3>
+              <Button size="sm" variant="outline" disabled={form.questions.length >= getQuestionPolicy(form.educationLevel).questionCount} onClick={() => setForm({ ...form, questions: [...form.questions, createQuestion(form.educationLevel)] })}>
               <Plus className="mr-1 h-4 w-4" /> Soru ekle
             </Button>
           </header>
@@ -206,7 +210,7 @@ export function TeacherContentSubmissionForm({
                 <textarea className="min-h-20 w-full rounded-lg border border-sage-200 p-2" value={question.questionText} maxLength={500} onChange={(event) => updateQuestion(questionIndex, { questionText: event.target.value })} />
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
-                {question.options.map((option, optionIndex) => (
+                    {question.options.map((option, optionIndex) => (
                   <label key={option.id} className="space-y-1 text-xs font-semibold text-charcoal">
                     Seçenek {option.id}
                     <input className="w-full rounded-lg border border-sage-200 p-2 text-sm font-normal" value={option.text} maxLength={300} onChange={(event) => updateOption(questionIndex, optionIndex, event.target.value)} />
@@ -223,7 +227,7 @@ export function TeacherContentSubmissionForm({
                 <label className="space-y-1 text-sm text-charcoal">
                   Doğru seçenek
                   <select className="w-full rounded-lg border border-sage-200 p-2" value={question.correctOptionId} onChange={(event) => updateQuestion(questionIndex, { correctOptionId: event.target.value as "A" | "B" | "C" | "D" })}>
-                    {optionIds.map((id) => <option key={id} value={id}>{id}</option>)}
+                    {getQuestionPolicy(form.educationLevel).optionIds.map((id) => <option key={id} value={id}>{id}</option>)}
                   </select>
                 </label>
               </div>

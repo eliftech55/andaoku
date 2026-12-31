@@ -6,6 +6,7 @@
 export type UserRole = "learner" | "teacher" | "content_manager" | "admin" | "researcher";
 
 export type EducationLevel = "primary" | "middle" | "high" | "university" | "adult";
+export type TextEducationLevel = "primary" | "middle" | "high";
 
 export type LearningStage =
   | "placement_exam"
@@ -79,6 +80,8 @@ export interface ReadingPassage {
   content: string;
   wordCount: number;
   educationLevels: EducationLevel[];
+  /** Metnin tek hedef eğitim kademesi. educationLevels ile geriye dönük uyumludur. */
+  educationLevel?: TextEducationLevel;
   learningStage?: LearningStage;
   ageGroups: string[];
   difficulty?: DifficultyLevel;
@@ -446,6 +449,8 @@ export interface PlacementPassage {
   content: string;
   wordCount: number;
   educationLevels: EducationLevel[];
+  /** Metnin tek hedef eğitim kademesi. */
+  educationLevel?: TextEducationLevel;
   learningStage?: LearningStage;
   ageGroups: string[];
   difficulty: DifficultyLevel;
@@ -464,6 +469,7 @@ export interface PlacementExam {
   code: string; // örn: "ilk-okul-baslangic-01"
   description: string;
   educationLevels: EducationLevel[];
+  educationLevel?: TextEducationLevel;
   learningStage?: LearningStage;
   difficulty?: DifficultyLevel;
   ageGroups: string[];

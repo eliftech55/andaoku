@@ -4,6 +4,8 @@ import { ZodError } from "zod";
 import { countTurkishWords } from "@/lib/utils/readingMetrics";
 import { generatedContentSchema, generationInputSchema } from "@/lib/validation/generatedContent";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { getQuestionPolicy } from "@/lib/contentPolicy";
+import { EducationLevel } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -62,7 +64,7 @@ async function deleteInteraction(google: GoogleGenAI, interactionId: string): Pr
   }
 }
 
-function parseGeneratedContent(responseText: string | undefined) {
+function parseGeneratedContent(responseText: string | undefined, educationLevel: EducationLevel) {
   if (!responseText) {
     throw new Error("Gemini boş yanıt döndürdü.");
   }
@@ -79,13 +81,16 @@ function parseGeneratedContent(responseText: string | undefined) {
     }
     throw error;
   }
-  if (output.questions.length !== 10) {
-    throw new Error("Yapay zekâ doğrulanabilir 10 soruluk içerik üretemedi.");
+  const policy = getQuestionPolicy(educationLevel);
+  if (output.questions.length !== policy.questionCount) {
+    throw new Error(`Yapay zekâ doğrulanabilir ${policy.questionCount} soruluk içerik üretemedi.`);
   }
 
   const invalidQuestion = output.questions.some(
     (question) =>
-      new Set(question.options.map((option) => option.id)).size !== 4 ||
+      question.options.length !== policy.optionIds.length ||
+      new Set(question.options.map((option) => option.id)).size !== policy.optionIds.length ||
+      question.options.some((option) => !policy.optionIds.includes(option.id as never)) ||
       !question.options.some((option) => option.id === question.correctOptionId)
   );
   if (invalidQuestion) {
@@ -130,7 +135,7 @@ const generatedContentJsonSchema = {
           },
           options: {
             type: "array",
-            minItems: 4,
+            minItems: 3,
             maxItems: 4,
             items: {
               type: "object",
@@ -244,6 +249,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Konu, seviye veya eğitim kademesi geçersiz." }, { status: 400 });
     }
     const input = inputResult.data;
+    const educationLevel = input.educationLevels[0] as EducationLevel;
+    const policy = getQuestionPolicy(educationLevel);
     const google = new GoogleGenAI({ apiKey });
     const models = Array.from(new Set([
       process.env.GEMINI_MODEL || "gemini-3.8-flash",
@@ -264,6 +271,7 @@ export async function POST(request: NextRequest) {
           input: `Konu: ${input.topic}
 Hedef zorluk: ${input.targetDifficulty === "beginner" ? "kolay" : input.targetDifficulty === "intermediate" ? "orta" : "zor"}
 Hedef kitle: ${input.educationLevels.map((level) => educationLevelLabels[level]).join(", ")}
+Zorunlu soru biçimi: tam ${policy.questionCount} soru ve her soruda tam ${policy.optionIds.length} seçenek (${policy.optionIds.join(", ")}).
 
 Türkçe, özgün bir okuma-anlama paketi oluştur. Tek bir tutarlı başlık, kısa bir açıklama ve yaklaşık 450-650 kelimelik, kendi içinde tamamlanan bir okuma metni yaz. Metnin kelime bilgisi, cümle yapısı, soyutluk düzeyi ve anlama çıkarımlarını değerlendirerek difficulty alanına beginner (kolay), intermediate (orta) veya advanced (zor) değerlerinden birini ata. Hedef zorluğu başlangıç noktası olarak kullan, ancak metnin gerçek özellikleri farklıysa değerlendirmene göre değiştir. Metinden doğrudan cevaplanabilen, birbirini tekrar etmeyen tam 10 çoktan seçmeli soru hazırla. Her soruda A, B, C, D kimlikli tam 4 anlamlı seçenek, yalnızca bir doğru seçenek ve metne dayanan kısa bir açıklama olsun. Soru türlerini verilen şemadaki kategorilerden seç. Yanlış seçenekler inandırıcı ancak metinle çelişkili olsun. Doğru cevap kimliğini options içindeki seçeneklerden biriyle eşleştir. Soru ve seçeneklerde cevabı ele veren belirsiz ifadeler kullanma.`,
           response_format: {
@@ -395,7 +403,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const response = NextResponse.json(parseGeneratedContent(interaction.output_text), {
+    const educationLevel = new URL(request.url).searchParams.get("educationLevel") as EducationLevel;
+    if (!Object.prototype.hasOwnProperty.call({ primary: true, middle: true, high: true, university: true, adult: true }, educationLevel)) {
+      return NextResponse.json({ error: "İçerik kademesi geçersiz." }, { status: 400 });
+    }
+    const response = NextResponse.json(parseGeneratedContent(interaction.output_text, educationLevel), {
       headers: { "Cache-Control": "no-store" },
     });
     if (!wasDeleted) {

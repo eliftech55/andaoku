@@ -1215,13 +1215,13 @@ export const SEED_PLACEMENT_EXAMS: PlacementExam[] = [
     id: "exam-pri-01",
     title: "Başlangıç Seviye Tespit Sınavı",
     code: "ilk-okul-baslangic-01",
-    description: "İlkokul öğrencileri için okuma hızı ve temel anlama düzeyini belirleyen 10 soruluk seviye tespit sınavı.",
+    description: "İlkokul öğrencileri için okuma hızı ve temel anlama düzeyini belirleyen 6 soruluk seviye tespit sınavı.",
     educationLevels: ["primary"],
     ageGroups: ["8-10", "9-11"],
     targetSkills: ["acik_bilgi", "olay_sirasi", "basit_cikarim"],
     passageId: "pass-pri-01",
     passageVersion: 1,
-    questionCount: 10,
+    questionCount: 6,
     estimatedReadingSeconds: 60,
     targetReadingSeconds: 75,
     readingTimeLimitEnabled: false,
@@ -1324,8 +1324,16 @@ export const SEED_PLACEMENT_EXAMS: PlacementExam[] = [
 ];
 
 // Tüm soruların haritası (Sınav ID'sine göre)
+const primaryQuestionsForLevel = primaryQuestions
+  .filter((_, index) => [0, 1, 2, 4, 5, 7].includes(index))
+  .map((question, index) => ({
+    ...question,
+    order: index + 1,
+    options: question.options.filter((option) => option.id !== "D"),
+  }));
+
 export const SEED_PLACEMENT_QUESTIONS: Record<string, PlacementQuestion[]> = {
-  "ilk-okul-baslangic-01": primaryQuestions,
+  "ilk-okul-baslangic-01": primaryQuestionsForLevel,
   "ortaokul-baslangic-01": middleQuestions,
   "lise-baslangic-01": highQuestions,
   "universite-baslangic-01": universityQuestions,

@@ -6,7 +6,7 @@ export const generationInputSchema = z.object({
   educationLevels: z
     .array(z.enum(["primary", "middle", "high", "university", "adult"]))
     .min(1)
-    .max(5),
+    .length(1),
 });
 
 const questionCategorySchema = z.enum([
@@ -38,12 +38,30 @@ export const generatedContentSchema = z.object({
               text: z.string().min(1).max(300),
             })
           )
-          .length(4),
+          .min(3)
+          .max(4),
         correctOptionId: z.enum(["A", "B", "C", "D"]),
         explanation: z.string().min(5).max(500),
       })
     )
-    .length(10),
+    .min(6)
+    .max(10)
+    .superRefine((questions, ctx) => {
+      const isPrimary = questions.length === 6;
+      if (!isPrimary && questions.length !== 10) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "İçerik 6 veya 10 soru içermelidir." });
+        return;
+      }
+      const optionCount = isPrimary ? 3 : 4;
+      questions.forEach((question, index) => {
+        if (question.options.length !== optionCount) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: [index, "options"], message: `Bu içerik için her soru ${optionCount} seçenek içermelidir.` });
+        }
+        if (!question.options.some((option) => option.id === question.correctOptionId)) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: [index, "correctOptionId"], message: "Doğru cevap seçeneklerden biri olmalıdır." });
+        }
+      });
+    }),
 });
 
 export type GeneratedContent = z.infer<typeof generatedContentSchema>;
