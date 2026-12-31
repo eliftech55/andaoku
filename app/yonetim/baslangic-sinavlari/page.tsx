@@ -640,7 +640,6 @@ export default function BaslangicSinavlariYonetimPage() {
             <thead className="bg-ivory-warm border-b border-sage-200 text-charcoal font-semibold">
               <tr>
                 <th className="p-3.5">İçerik Adı</th>
-                <th className="p-3.5">Kod</th>
                 <th className="p-3.5">Seviye</th>
                 <th className="p-3.5">Soru Sayısı</th>
                 <th className="p-3.5">Tahmini Süre</th>
@@ -651,20 +650,19 @@ export default function BaslangicSinavlariYonetimPage() {
             <tbody className="divide-y divide-sage-100">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-charcoal-muted">
+                  <td colSpan={6} className="p-8 text-center text-charcoal-muted">
                     İçerikler veritabanından yükleniyor...
                   </td>
                 </tr>
               ) : visibleExams.length === 0 && !loadError ? (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-charcoal-muted">
+                  <td colSpan={6} className="p-8 text-center text-charcoal-muted">
                     {exams.length === 0 ? "Henüz içerik paketi bulunmuyor. Yeni içerik ekleyerek başlayın." : "Filtrelere uyan içerik bulunamadı."}
                   </td>
                 </tr>
               ) : visibleExams.map((ex) => (
                 <tr key={ex.code} className="hover:bg-ivory-warm/50 transition-colors">
                   <td className="p-3.5 font-bold text-charcoal">{ex.title}</td>
-                  <td className="p-3.5 font-mono text-[11px] text-charcoal-muted">{ex.code}</td>
                   <td className="p-3.5 capitalize">
                     <Badge variant="secondary" className="text-[10px]">
                       {difficultyLevels.find((level) => level.value === (ex.difficulty || "beginner"))?.label}
